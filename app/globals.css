@@ -88,6 +88,47 @@ body {
   animation: orb-spin 7s linear infinite;
 }
 
+/* 원 안의 수피 캐릭터. 원과 같이 돌지 않도록 .orb-shape 밖에 두고, 아랫부분은 원 테두리에 잘린다 */
+.orb-char {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+.orb-char::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -4%;
+  width: 66%;
+  aspect-ratio: 392 / 517;
+  translate: -50% 0;
+  background: url(/soopi.png) center / contain no-repeat;
+  transform-origin: 50% 100%;
+  animation: char-breathe 3.2s ease-in-out infinite alternate;
+  transition: scale 120ms ease-out;
+}
+/* 듣는 중: 귀 기울이듯 갸웃거리고, 목소리에 맞춰 통통 커진다 */
+.orb[data-phase="listening"] .orb-char::after {
+  animation: char-tilt 1.6s ease-in-out infinite alternate;
+  scale: calc(1 + var(--level) * 0.08);
+}
+/* 답하는 중: 목소리에 맞춰 위아래로 늘었다 줄어 말하는 것처럼 보인다 */
+.orb[data-phase="replying"] .orb-char::after {
+  animation-duration: 1.2s;
+  scale: calc(1 - var(--level) * 0.04) calc(1 + var(--level) * 0.1);
+}
+
+@keyframes char-breathe {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(2%) scale(1.02); }
+}
+@keyframes char-tilt {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+
 @keyframes orb-drift {
   from { background-position: 50% 0%; }
   to { background-position: 50% 35%; }
@@ -104,7 +145,8 @@ body {
   .orb,
   .orb::before,
   .orb-shape,
-  .orb-fill {
+  .orb-fill,
+  .orb-char::after {
     animation: none !important;
     transition: none !important;
   }

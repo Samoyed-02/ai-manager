@@ -605,6 +605,7 @@ export default function VoicePage() {
                     <span className="orb-shape">
                         <span className="orb-fill" />
                     </span>
+                    <span className="orb-char" aria-hidden="true" />
                 </button>
                 <p className="min-h-5 text-sm text-gray-600">{phase === "standby" ? "원을 누르면 이름 없이 바로 말할 수 있어요" : ""}</p>
             </div>
