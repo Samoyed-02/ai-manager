@@ -595,7 +595,7 @@ export default function VoicePage() {
 
     const phase = !active || needTap ? "idle" : replying ? "replying" : awake ? "listening" : "standby";
     const label = {
-        idle: needTap ? "눌러서 다시 시작" : "눌러서 통화 시작",
+        idle: needTap ? "눌러서 다시 시작" : "눌러서 연결하기",
         standby: `"${WAKE_NAME}야" 하고 불러 주세요`,
         listening: "듣고 있어요",
         replying: "답하는 중",
@@ -639,7 +639,7 @@ export default function VoicePage() {
                     {label}
                 </span>
                 {active && (
-                    <button onClick={stop} aria-label="통화 종료" className="flex size-13 items-center justify-center rounded-full bg-red-600 text-white">
+                    <button onClick={stop} aria-label="연결 끊기" className="flex size-13 items-center justify-center rounded-full bg-red-600 text-white">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <path d="M18 6L6 18" />
                             <path d="M6 6l12 12" />
