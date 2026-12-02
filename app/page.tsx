@@ -37,10 +37,6 @@ export default function Home() {
                     </Link>
                 ))}
             </div>
-
-            <Link href="/mic-test" className="text-center text-sm text-gray-600 underline">
-                마이크 / 잠금 테스트
-            </Link>
         </main>
     );
 }

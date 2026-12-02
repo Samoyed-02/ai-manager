@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
+import { LIVE_CONFIG, LIVE_MODEL } from "@/lib/live-config";
 
 // Gemini 키를 쓰는 곳이라 백엔드 세션이 유효할 때만 발급한다
 async function sessionStatus(authorization: string) {
@@ -29,6 +30,9 @@ export async function POST(req: Request) {
             uses: 1,
             expireTime: new Date(now + 30 * 60 * 1000).toISOString(),
             newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
+            // 토큰이 새도 다른 모델·설정으로 못 쓰게 묶는다. []: 여기 적은 값만 잠그고 systemInstruction·tools는 통화 화면이 정한다
+            liveConnectConstraints: { model: LIVE_MODEL, config: LIVE_CONFIG },
+            lockAdditionalFields: [],
             httpOptions: { apiVersion: "v1alpha" },
         },
     });

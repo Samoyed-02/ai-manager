@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
     type FunctionDeclaration,
     GoogleGenAI,
-    Modality,
     type LiveServerMessage,
     type LiveServerToolCall,
     type Session,
@@ -12,10 +11,10 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, authFetch } from "@/lib/api";
 import { addFragment, beginCall, breakTurn, type CallRecord, endCall, flushCalls, saveCall } from "@/lib/call-record";
+import { LIVE_CONFIG, LIVE_MODEL } from "@/lib/live-config";
 import { loadDeclarations, LOCAL_DECLARATIONS, runTool } from "@/lib/voice-tools";
 import { FOLLOW_UP_MS, WAKE_PATTERN, WakeGate } from "@/lib/wake-gate";
 
-const MODEL = "gemini-3.8-live";
 const API_VERSION = "v1beta";
 const WAKE_NAME = "수피";
 
@@ -455,20 +454,14 @@ export default function VoicePage() {
 
         const session = await withTimeout(
             ai.live.connect({
-                model: MODEL,
+                model: LIVE_MODEL,
                 config: {
-                    responseModalities: [Modality.AUDIO],
+                    ...LIVE_CONFIG,
                     systemInstruction:
                         SYSTEM_INSTRUCTION +
                         (c.tools ? "" : TOOLS_UNAVAILABLE) +
                         (userContext ? `\n\n## 사용자 정보\n${userContext}` : ""),
                     tools: [{ functionDeclarations: c.tools ?? LOCAL_DECLARATIONS }],
-                    speechConfig: { languageCode: "ko-KR", voiceConfig: { prebuiltVoiceConfig: { voiceName: "Leda" } } },
-                    inputAudioTranscription: { languageCodes: ["ko-KR"] },
-                    outputAudioTranscription: {},
-                    // 잘못 알아듣고 열렸을 때 주변 대화에는 답하지 않게
-                    proactivity: { proactiveAudio: true },
-                    contextWindowCompression: { slidingWindow: {} },
                 },
                 callbacks: {
                     onmessage: (m) => {

@@ -10,6 +10,22 @@ const MAX_TURNS = 500;
 const MAX_TEXT = 5000;
 // 이만큼 쉬었다 이어진 사용자 말은 다른 발화로 본다 (주변 대화와 호출을 나누려고)
 const USER_GAP_MS = 2000;
+// 이보다 오래 못 보낸 기록은 기기에 계속 두지 않고 버린다
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+// 기기에 저장·서버로 보내기 전에 가린다. 숫자 앞뒤가 다른 숫자에 붙어 있으면 다른 번호의 일부로 본다
+const MASKS: [RegExp, (m: string) => string][] = [
+    [/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, () => "[이메일]"],
+    [/(?<!\d)\d{6}\s?-\s?[1-8]\d{6}(?!\d)/g, () => "[주민번호]"],
+    [/(?<!\d)\d{4}([ -]?\d{4}){3}(?!\d)/g, () => "[카드번호]"],
+    [/(?<!\d)0\d{1,2}[ -]?\d{3,4}[ -]?\d{4}(?!\d)/g, () => "[전화번호]"],
+    // 계좌번호는 은행마다 모양이 달라 "숫자 10개 이상인 번호"로 본다. 날짜(2026-12-02)는 8개라 남는다
+    [/(?<!\d)\d+(-\d+)*(?!\d)/g, (m) => (m.replace(/-/g, "").length >= 10 ? "[계좌번호]" : m)],
+];
+
+export function mask(text: string) {
+    return MASKS.reduce((t, [re, to]) => t.replace(re, to), text);
+}
 
 let active: CallRecord | null = null;
 let memory: CallRecord[] = []; // localStorage를 못 쓸 때의 대체 보관소
@@ -65,7 +81,7 @@ function normalize(turns: Turn[]) {
     return turns
         .filter((t) => t.text.trim())
         .filter((t, i, all) => t.role === "assistant" || all[i + 1]?.role === "assistant")
-        .flatMap((t) => splitText(t.text).map((text) => ({ role: t.role, text })));
+        .flatMap((t) => splitText(mask(t.text)).map((text) => ({ role: t.role, text })));
 }
 
 function replace(startedAt: string, call?: CallRecord) {
@@ -95,7 +111,9 @@ export function breakTurn() {
 }
 
 export function saveCall() {
-    if (active && normalize(active.turns).length > 0) replace(active.startedAt, active);
+    if (active && normalize(active.turns).length > 0) {
+        replace(active.startedAt, { ...active, turns: active.turns.map((t) => ({ ...t, text: mask(t.text) })) });
+    }
 }
 
 export function endCall() {
@@ -110,6 +128,10 @@ async function run(send: Send): Promise<FlushResult> {
     let result: FlushResult = null;
     for (const call of read()) {
         if (call.startedAt === active?.startedAt) continue;
+        if (Date.now() - Date.parse(call.startedAt) > MAX_AGE_MS) {
+            replace(call.startedAt);
+            continue;
+        }
         let rest = normalize(call.turns);
         try {
             // 나눠 보내다 실패해도 이미 보낸 부분을 다시 보내지 않도록 매번 남은 분량을 저장한다
