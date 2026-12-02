@@ -436,7 +436,8 @@ export default function VoicePage() {
                         (c.tools ? "" : TOOLS_UNAVAILABLE) +
                         (userContext ? `\n\n## 사용자 정보\n${userContext}` : ""),
                     tools: [{ functionDeclarations: c.tools ?? LOCAL_DECLARATIONS }],
-                    inputAudioTranscription: {},
+                    speechConfig: { languageCode: "ko-KR", voiceConfig: { prebuiltVoiceConfig: { voiceName: "Leda" } } },
+                    inputAudioTranscription: { languageCodes: ["ko-KR"] },
                     outputAudioTranscription: {},
                     // 잘못 알아듣고 열렸을 때 주변 대화에는 답하지 않게
                     proactivity: { proactiveAudio: true },
