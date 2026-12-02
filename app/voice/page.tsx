@@ -36,6 +36,7 @@ const TOOLS_UNAVAILABLE =
 // 브라우저 내장 음성 인식(Web Speech API). TS 기본 타입에 생성자가 없어 쓰는 만큼만 적는다
 type Recognition = {
     lang: string;
+    processLocally: boolean;
     continuous: boolean;
     interimResults: boolean;
     onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
@@ -45,10 +46,21 @@ type Recognition = {
     abort(): void;
 };
 
-function createRecognition(): Recognition | null {
-    const w = window as unknown as Record<string, (new () => Recognition) | undefined>;
+type LocalOptions = { langs: string[]; processLocally: boolean };
+type RecognitionCtor = (new () => Recognition) & {
+    available?: (o: LocalOptions) => Promise<string>;
+    install?: (o: LocalOptions) => Promise<boolean>;
+};
+const LOCAL_KO: LocalOptions = { langs: ["ko-KR"], processLocally: true };
+
+/**
+ * 대기 중에는 마이크 소리를 계속 인식하므로, 기기 안에서 인식할 수 있는 브라우저에서만 호출어를 켠다.
+ * 그렇지 않은 브라우저(사파리, 옛 크롬)는 소리를 브라우저 회사 서버로 보내 인식한다
+ */
+function recognitionCtor() {
+    const w = window as unknown as Record<string, RecognitionCtor | undefined>;
     const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-    return Ctor ? new Ctor() : null;
+    return Ctor?.available ? Ctor : null;
 }
 
 function toBase64(buf: ArrayBuffer) {
@@ -201,13 +213,28 @@ export default function VoicePage() {
         if (r.current.gate?.wake(Date.now())) beep();
     };
 
-    const startRecognition = () => {
+    const startRecognition = async () => {
         const c = r.current;
-        const rec = createRecognition();
-        if (!rec) {
-            setNote({ text: `이 브라우저는 "${WAKE_NAME}" 호출을 알아듣지 못해요. 원을 눌러 말하세요.`, tone: "warn" });
+        const Ctor = recognitionCtor();
+        const status = Ctor ? await Ctor.available!(LOCAL_KO).catch(() => "unavailable") : "unavailable";
+        if (!c.active || c.recognition) return; // 기다리는 사이 통화가 끝났거나 이미 켜졌다
+        if ((status === "downloadable" || status === "downloading") && Ctor?.install) {
+            setNote({ text: `한국어 음성 팩을 받는 중이에요. 그동안은 원을 눌러 말하세요.`, tone: "ok" });
+            Ctor.install(LOCAL_KO)
+                .then((ok) => {
+                    if (!ok || !r.current.active) return;
+                    setNote(null);
+                    startRecognition();
+                })
+                .catch(() => {});
             return;
         }
+        if (!Ctor || status !== "available") {
+            setNote({ text: `이 브라우저에서는 "${WAKE_NAME}" 호출을 꺼 두었어요(대기 중 소리가 밖으로 나가지 않게). 원을 눌러 말하세요.`, tone: "warn" });
+            return;
+        }
+        const rec = new Ctor();
+        rec.processLocally = true;
         rec.lang = "ko-KR";
         rec.continuous = true;
         rec.interimResults = true;

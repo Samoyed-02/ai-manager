@@ -56,6 +56,11 @@ export async function logout() {
     try {
         await apiFetch("/auth/logout", { method: "POST" });
     } catch {}
+    // 못 보낸 통화 기록(call-record.ts의 KEY)이 다음에 로그인한 계정으로 보내지지 않게 지운다.
+    // 토큰 만료(401)에서는 지우지 않는다: 같은 사람이 다시 로그인해 이어 보내야 하므로
+    try {
+        localStorage.removeItem("pendingCalls");
+    } catch {}
     throw redirectToLogin();
 }
 
