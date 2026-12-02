@@ -1,5 +1,9 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { apiFetch } from "@/lib/api";
 
 const MORE = [
     ["/notifications", "알림"],
@@ -13,17 +17,45 @@ const MORE = [
 
 const icon = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
 
+/** 읽지 않은 알림 수. 로그인하지 않았으면 묻지 않는다 (홈은 로그인 없이도 열린다) */
+function useUnreadCount() {
+    const [count, setCount] = useState(0);
+    useEffect(() => {
+        try {
+            if (!localStorage.getItem("token")) return;
+        } catch {
+            return;
+        }
+        apiFetch("/notifications?unread=true")
+            .then((r) => r.json())
+            .then((list: unknown[]) => setCount(list.length))
+            .catch(() => {});
+    }, []);
+    return count;
+}
+
 export default function Home() {
+    const unread = useUnreadCount();
+    const unreadLabel = unread > 99 ? "99+" : String(unread);
     return (
         <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
             <div className="flex flex-1 flex-col items-center px-5 pt-7 pb-8">
                 <header className="flex w-full items-center justify-between">
                     <span className="text-[15px] font-extrabold tracking-wider text-[#5b3ff0]">SOOPI</span>
-                    <Link href="/notifications" aria-label="알림" className="flex size-11 items-center justify-center rounded-full text-gray-900">
+                    <Link
+                        href="/notifications"
+                        aria-label={unread ? `알림, 읽지 않음 ${unreadLabel}개` : "알림"}
+                        className="relative flex size-11 items-center justify-center rounded-full text-gray-900"
+                    >
                         <svg width="22" height="22" viewBox="0 0 24 24" {...icon} strokeWidth={1.8}>
                             <path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
                             <path d="M10 20a2 2 0 0 0 4 0" />
                         </svg>
+                        {unread > 0 && (
+                            <span className="absolute top-1.5 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#5b3ff0] px-1 text-[10px] font-bold text-white">
+                                {unreadLabel}
+                            </span>
+                        )}
                     </Link>
                 </header>
 
@@ -66,6 +98,7 @@ export default function Home() {
                     {MORE.map(([href, label]) => (
                         <Link key={href} href={href} className="flex h-11 items-center rounded-full border border-gray-200 px-4 text-sm font-medium text-gray-900">
                             {label}
+                            {href === "/notifications" && unread > 0 && <span className="ml-1.5 font-bold text-[#5b3ff0]">{unreadLabel}</span>}
                         </Link>
                     ))}
                 </div>
