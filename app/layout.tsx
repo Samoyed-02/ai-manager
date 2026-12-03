@@ -32,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         {DEMO && (
           <p className="bg-[#5b3ff0] px-4 py-1.5 text-center text-xs text-white">
-            데모 환경 · 예시 데이터, 매일 초기화 · 하루 사용량 제한
+            데모 환경 · 예시 데이터, 30분마다 초기화 · 사용량 제한
           </p>
         )}
         {children}

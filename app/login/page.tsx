@@ -69,7 +69,7 @@ export default function LoginPage() {
             <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 p-6">
                 <h1 className="text-2xl font-bold">수피 데모</h1>
                 <p className="text-sm leading-relaxed text-gray-600">
-                    가상 인물의 AI 비서 수피를 직접 써 볼 수 있어요. 음성 통화, 채팅, 문서 작업까지 체험해 보세요.
+                    백엔드 개발자로 전환을 준비하는 가상 인물 &ldquo;김하늘&rdquo;의 AI 비서 수피를 직접 써 볼 수 있어요. 음성 통화와 채팅으로 기억, 목표, 루틴을 함께 관리해요.
                 </p>
                 <button
                     onClick={enterDemo}

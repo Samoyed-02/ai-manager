@@ -97,8 +97,8 @@ export default function Home() {
                         <h2 className="font-bold">30초 체험 가이드</h2>
                         <ol className="mt-2 list-decimal space-y-1 pl-5 leading-relaxed">
                             <li>&ldquo;수피와 연결하기&rdquo;를 누르고 &ldquo;수피야, 오늘 할 일 알려줘&rdquo;라고 말해 보세요</li>
-                            <li>채팅에서 &ldquo;이번 주 회고 정리해줘&rdquo;를 보내 보세요</li>
-                            <li>문서함에서 수피가 작성한 문서를 열어 보세요</li>
+                            <li>채팅에서 &ldquo;내 목표 어디까지 했어?&rdquo;를 보내 보세요</li>
+                            <li>문서함에서 수피가 작성한 자기소개서 초안을 열어 보세요</li>
                         </ol>
                     </section>
                 )}
