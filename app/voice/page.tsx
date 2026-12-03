@@ -10,6 +10,7 @@ import {
 } from "@google/genai";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, authFetch } from "@/lib/api";
+import { DEMO, DEMO_CALL_MS } from "@/lib/demo";
 import { addFragment, beginCall, breakTurn, type CallRecord, endCall, flushCalls, saveCall } from "@/lib/call-record";
 import { LIVE_CONFIG, LIVE_MODEL } from "@/lib/live-config";
 import { loadDeclarations, LOCAL_DECLARATIONS, runTool } from "@/lib/voice-tools";
@@ -128,6 +129,7 @@ type Refs = {
     reconnecting: boolean;
     attempts: number;
     sessionId: number;
+    demoTimer?: ReturnType<typeof setTimeout>;
     tools?: FunctionDeclaration[];
 };
 
@@ -506,6 +508,12 @@ export default function VoicePage() {
             await connectSession();
             startRecognition();
             await requestWakeLock();
+            if (DEMO) {
+                c.demoTimer = setTimeout(() => {
+                    stop();
+                    setNote({ text: "데모 통화는 한 번에 3분까지예요. 다시 연결하면 이어서 체험할 수 있어요.", tone: "ok" });
+                }, DEMO_CALL_MS);
+            }
         } catch (e) {
             c.active = false;
             setActive(false);
@@ -557,6 +565,7 @@ export default function VoicePage() {
     };
 
     const stop = () => {
+        clearTimeout(r.current.demoTimer);
         r.current.active = false;
         setActive(false);
         setNeedTap(false);

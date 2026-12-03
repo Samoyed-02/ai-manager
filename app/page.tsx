@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { DEMO } from "@/lib/demo";
 
 const MORE = [
     ["/notifications", "알림"],
@@ -90,6 +91,17 @@ export default function Home() {
                         문서함
                     </Link>
                 </div>
+
+                {DEMO && (
+                    <section aria-label="체험 가이드" className="mt-6 w-full rounded-3xl bg-violet-50 p-5 text-sm text-violet-950">
+                        <h2 className="font-bold">30초 체험 가이드</h2>
+                        <ol className="mt-2 list-decimal space-y-1 pl-5 leading-relaxed">
+                            <li>&ldquo;수피와 연결하기&rdquo;를 누르고 &ldquo;수피야, 오늘 할 일 알려줘&rdquo;라고 말해 보세요</li>
+                            <li>채팅에서 &ldquo;이번 주 회고 정리해줘&rdquo;를 보내 보세요</li>
+                            <li>문서함에서 수피가 작성한 문서를 열어 보세요</li>
+                        </ol>
+                    </section>
+                )}
             </div>
 
             <nav aria-label="전체 메뉴" className="rounded-t-[28px] bg-white px-5 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(31,27,46,0.10)]">

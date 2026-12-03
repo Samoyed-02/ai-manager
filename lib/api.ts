@@ -1,5 +1,7 @@
 const API = process.env.NEXT_PUBLIC_API_URL;
 const TOKEN_KEY = "token";
+// 데모 서버가 사용량 초과에 돌려주는 오류(error: "demo_quota")의 안내 문구
+const DEMO_QUOTA_MESSAGE = "오늘 데모 사용량을 다 썼어요. 내일 다시 체험해 주세요.";
 
 export class ApiError extends Error {
     status: number;
@@ -8,7 +10,7 @@ export class ApiError extends Error {
     retryAfterSeconds?: number;
 
     constructor(status: number, body: { error?: string; fields?: Record<string, string>; retryAfterSeconds?: number } = {}) {
-        super(`요청 실패 (${status})`);
+        super(body.error === "demo_quota" ? DEMO_QUOTA_MESSAGE : `요청 실패 (${status})`);
         this.status = status;
         this.code = body.error;
         this.fields = body.fields ?? {};
@@ -75,6 +77,14 @@ export async function login(body: { password: string; totp: string; deviceName?:
     const { token } = await res.json();
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.removeItem("passcode"); // 예전 방식의 잔여 값
+}
+
+/** 데모 서버에서만 열린다. 가상 인물 계정의 세션 토큰을 받아 로그인 상태로 만든다 */
+export async function loginDemo() {
+    const res = await fetch(`${API}/auth/demo`, { method: "POST" });
+    if (!res.ok) throw await toApiError(res);
+    const { token } = await res.json();
+    localStorage.setItem(TOKEN_KEY, token);
 }
 
 export async function authFetch(url: string, init: RequestInit = {}) {

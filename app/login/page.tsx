@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
-import { ApiError, login } from "@/lib/api";
+import { ApiError, login, loginDemo } from "@/lib/api";
+import { DEMO } from "@/lib/demo";
 
 const inputClass = "w-full rounded-lg border border-gray-300 bg-white p-3 text-sm outline-none";
 
@@ -46,6 +47,41 @@ export default function LoginPage() {
             setBusy(false);
         }
     };
+
+    const enterDemo = async () => {
+        if (busy || retryLeft > 0) return;
+        setBusy(true);
+        setError("");
+        try {
+            await loginDemo();
+            router.replace("/");
+        } catch (e) {
+            if (e instanceof ApiError && e.status === 429) setRetryLeft(e.retryAfterSeconds ?? 60);
+            else setError(e instanceof ApiError ? e.message : "서버에 연결할 수 없습니다.");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    // 데모 배포: 비밀번호·인증 코드 없이 가상 인물 계정으로 들어간다
+    if (DEMO) {
+        return (
+            <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 p-6">
+                <h1 className="text-2xl font-bold">수피 데모</h1>
+                <p className="text-sm leading-relaxed text-gray-600">
+                    가상 인물의 AI 비서 수피를 직접 써 볼 수 있어요. 음성 통화, 채팅, 문서 작업까지 체험해 보세요.
+                </p>
+                <button
+                    onClick={enterDemo}
+                    disabled={busy || retryLeft > 0}
+                    className="h-14 rounded-full bg-[#5b3ff0] text-base font-bold text-white disabled:opacity-40"
+                >
+                    {retryLeft > 0 ? `${formatWait(retryLeft)} 뒤에 다시 시도해 주세요` : busy ? "들어가는 중…" : "데모로 체험하기"}
+                </button>
+                {error && <p className="text-sm text-red-600">{error}</p>}
+            </main>
+        );
+    }
 
     return (
         <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center p-6">

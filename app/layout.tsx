@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { DEMO } from "@/lib/demo";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,7 +29,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {DEMO && (
+          <p className="bg-[#5b3ff0] px-4 py-1.5 text-center text-xs text-white">
+            데모 환경 · 예시 데이터, 매일 초기화 · 하루 사용량 제한
+          </p>
+        )}
+        {children}
+      </body>
     </html>
   );
 }
