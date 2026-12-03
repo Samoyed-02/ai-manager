@@ -15,6 +15,11 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* 확대를 막는다(두 번 탭·두 손가락). iOS Safari는 viewport의 user-scalable을 무시해 여기서도 막는다 */
+html {
+  touch-action: pan-x pan-y;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
