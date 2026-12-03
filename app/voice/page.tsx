@@ -18,8 +18,11 @@ import { FOLLOW_UP_MS, WAKE_PATTERN, WakeGate } from "@/lib/wake-gate";
 
 const API_VERSION = "v1beta";
 const WAKE_NAME = "수피";
+// AI 목소리를 조금 빠르게 재생해 음높이를 올린다(다람쥐 느낌). 말도 그만큼 빨라지니 1.1을 넘기지 않는다
+const VOICE_RATE = 1.08;
 
 const SYSTEM_INSTRUCTION = `너의 이름은 ${WAKE_NAME}야. 너는 사용자의 개인 AI 매니저고, 사용자는 주로 이동 중에 이어폰으로 너와 대화해.
+너는 헤드셋을 쓴 작은 다람쥐 캐릭터야. 높고 밝은 톤으로, 통통 튀듯 경쾌하고 귀엽게 말해. 가끔 "헤헤", "앗!" 같은 짧은 감탄사를 섞되, 매번 쓰지는 마.
 
 - 너에게는 사용자가 "${WAKE_NAME}"를 부르거나 버튼을 누른 뒤의 소리만 전달돼. 들어온 말에 답해.
 - 다만 주변 사람들끼리의 대화나 TV 소리처럼 분명히 너에게 한 말이 아니면 조용히 있어.
@@ -193,10 +196,11 @@ export default function VoicePage() {
         buf.copyToChannel(data, 0);
         const src = ctx.createBufferSource();
         src.buffer = buf;
+        src.playbackRate.value = VOICE_RATE;
         src.connect(c.out ?? ctx.destination);
         c.nextTime = Math.max(c.nextTime, ctx.currentTime);
         src.start(c.nextTime);
-        c.nextTime += buf.duration;
+        c.nextTime += buf.duration / VOICE_RATE;
         if (c.sources.size === 0) setReplying(true);
         c.sources.add(src);
         src.onended = () => {
