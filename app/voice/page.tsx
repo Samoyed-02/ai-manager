@@ -20,6 +20,8 @@ const API_VERSION = "v1beta";
 const WAKE_NAME = "수피";
 // AI 목소리를 조금 빠르게 재생해 음높이를 올린다(다람쥐 느낌). 말도 그만큼 빨라지니 1.1을 넘기지 않는다
 const VOICE_RATE = 1.08;
+// 웹 검색 위임(ask_claude, web_search=true)을 기다리는 동안 마이크를 열어 둘 시간. 서버 제한 20초 + 왕복 여유
+const SEARCH_WAIT_MS = 22_000;
 
 const SYSTEM_INSTRUCTION = `너의 이름은 ${WAKE_NAME}야. 너는 사용자의 개인 AI 매니저고, 사용자는 주로 이동 중에 이어폰으로 너와 대화해.
 너는 헤드셋을 쓴 작은 다람쥐 캐릭터야. 높고 밝은 톤으로 경쾌하게 말해. 귀여움은 목소리 톤으로만 드러내고, "헤헤" 같은 웃음소리나 과장된 감탄사는 넣지 마.
@@ -312,8 +314,9 @@ export default function VoicePage() {
 
     const onMessage = (msg: LiveServerMessage) => {
         if (msg.toolCall) {
-            // 도구 결과를 기다리는 동안 문이 닫혀 답이 끊기지 않게
-            r.current.gate?.extend(Date.now(), FOLLOW_UP_MS);
+            // 도구 결과를 기다리는 동안 문이 닫혀 답이 끊기지 않게. 웹 검색 위임은 서버 제한(20초)까지 걸릴 수 있어 더 연다
+            const searching = msg.toolCall.functionCalls?.some((fc) => fc.name === "ask_claude" && fc.args?.web_search === true);
+            r.current.gate?.extend(Date.now(), searching ? SEARCH_WAIT_MS : FOLLOW_UP_MS);
             handleToolCall(msg.toolCall);
         }
 
