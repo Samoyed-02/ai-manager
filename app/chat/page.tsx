@@ -105,6 +105,17 @@ export default function ChatPage() {
 
     useEffect(() => {
         loadConvs();
+        // 휴대폰 알림을 눌러 왔으면 그 알림을 수피의 첫 말풍선으로 보여 준다.
+        // 화면에만 보이고 저장하지 않는다: 수피는 읽지 않은 알림을 이미 대화 맥락으로 갖고 있고, 그래서 읽음 처리도 하지 않는다
+        const id = new URLSearchParams(location.search).get("notification");
+        if (!id) return;
+        apiFetch("/notifications?unread=false")
+            .then((r) => r.json())
+            .then((list: { id: string; body: string }[]) => {
+                const n = list.find((x) => x.id === id);
+                if (n) setMsgs((p) => (p.length ? p : [{ role: "assistant", content: n.body }]));
+            })
+            .catch(() => {});
     }, []);
 
     useEffect(() => {

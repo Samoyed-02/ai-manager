@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { apiFetch } from "@/lib/api";
 import { DEMO } from "@/lib/demo";
@@ -85,6 +86,12 @@ export default function Home() {
     const signedIn = useSyncExternalStore(noSubscribe, hasToken, () => false);
     const { unread, routines, goals } = useToday(signedIn);
     const date = useSyncExternalStore(noSubscribe, todayLabel, () => "");
+    const router = useRouter();
+    // 휴대폰 알림을 누르면 /?notification=<id>로 열린다(서버가 정한 주소). 채팅에서 그 알림으로 대화를 시작한다
+    useEffect(() => {
+        const id = new URLSearchParams(location.search).get("notification");
+        if (id) router.replace(`/chat?notification=${encodeURIComponent(id)}`);
+    }, [router]);
     const today = routines?.filter((r) => isToday(r.nextRunAt)) ?? [];
     const next = routines?.[0];
 
