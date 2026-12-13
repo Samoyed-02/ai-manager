@@ -26,11 +26,11 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "AI 매니저",
+  title: "수피",
   description: "Gemini + Claude 개인 AI 매니저",
   appleWebApp: {
     capable: true,
-    title: "AI 매니저",
+    title: "수피",
     statusBarStyle: "default",
   },
 };

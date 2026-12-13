@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/lib/ui";
 
-/* 한손 돌림판 메뉴: 화면 가장자리에서 안쪽으로 밀면 반원 돌림판이 열리고,
+/* 한손 돌림판 메뉴: 가장자리 손잡이를 누른 채 위아래로 움직이면(또는 잠깐 누르고 있으면) 반원 돌림판이 열리고,
    손가락을 뗀 채로 위아래로 움직이면 돌아가며, 손을 떼면 가운데 메뉴로 넘어간다 */
 
 export const WHEEL_ITEMS = [
@@ -21,9 +21,11 @@ const R = 210; // 원판 반지름
 const ORBIT = 150; // 글자가 놓이는 반지름
 const STEP_DEG = 24; // 메뉴 사이 각도
 const STEP_PX = 56; // 손가락을 이만큼 움직이면 한 칸 돈다
-const EDGE = 24; // 가장자리에서 이 안쪽에서 시작한 터치만 받는다
-const OPEN_PX = 16; // 안쪽으로 이만큼 밀면 열린다
-const CANCEL_PX = 10; // 가장자리로 이만큼 되돌리면 닫힌다
+// 가로로 밀어서 열면 아이폰의 '뒤로 가기'(왼쪽 끝에서 오른쪽으로 밀기)와 겹친다. 그래서 세로 움직임이나 길게 누르기로만 연다
+const OPEN_PX = 8; // 손잡이를 누른 채 위아래로 이만큼 움직이면 열린다
+const HOLD_MS = 200; // 또는 이만큼 누르고 있으면 열린다
+const SIDEWAYS_PX = 12; // 열리기 전에 가로로 이만큼 움직이면 돌림판이 아니라 다른 몸짓으로 본다
+const CANCEL_PX = 120; // 열린 뒤 손가락을 화면 안쪽으로 이만큼 빼면 닫힌다
 
 /* ---------- 설정 (설정 화면 「한손 메뉴」) ---------- */
 export type WheelPrefs = { enabled: boolean; side: "left" | "right"; haptics: boolean };
@@ -75,46 +77,63 @@ export function WheelMenu() {
     const path = usePathname();
     const [spin, setSpin] = useState<Spin | null>(null);
     const spinRef = useRef<Spin | null>(null);
+    const handleRef = useRef<HTMLSpanElement>(null);
     const on = prefs.enabled && path !== "/login";
     const right = prefs.side === "right";
 
     useEffect(() => {
         if (!on) return;
         let touch: { x: number; y: number; id: number } | null = null;
+        let hold: ReturnType<typeof setTimeout> | undefined;
         const fromEdge = (x: number) => (right ? innerWidth - x : x);
         const update = (s: Spin | null) => {
             spinRef.current = s;
             setSpin(s);
         };
+        const open = (y: number) => {
+            clearTimeout(hold);
+            const here = WHEEL_ITEMS.findIndex(([href]) => href === path);
+            const start = here >= 0 ? here : Math.floor(last / 2);
+            // y0는 처음 누른 곳: 열리기 전에 움직인 만큼도 바로 돌아간다
+            update({ cy: clamp(y, 140, innerHeight - 140), y0: y, start, pos: start, cancel: false });
+            if (prefs.haptics && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8);
+        };
 
         const onStart = (e: TouchEvent) => {
             const t = e.touches[0];
-            touch = e.touches.length === 1 && fromEdge(t.clientX) <= EDGE ? { x: t.clientX, y: t.clientY, id: t.identifier } : null;
+            clearTimeout(hold);
+            touch = e.touches.length === 1 && handleRef.current?.contains(e.target as Node) ? { x: t.clientX, y: t.clientY, id: t.identifier } : null;
+            if (touch) {
+                const y = touch.y;
+                hold = setTimeout(() => touch && !spinRef.current && open(y), HOLD_MS);
+            }
         };
         const onMove = (e: TouchEvent) => {
             const t = touch && [...e.changedTouches].find((c) => c.identifier === touch!.id);
             if (!touch || !t) return;
             const s = spinRef.current;
             if (!s) {
-                const inward = fromEdge(t.clientX) - fromEdge(touch.x);
+                const dx = Math.abs(t.clientX - touch.x);
                 const dy = Math.abs(t.clientY - touch.y);
-                if (dy > inward && dy > 8) touch = null; // 세로로 먼저 움직이면 평소 스크롤
-                if (!touch || inward < OPEN_PX) return;
-                const here = WHEEL_ITEMS.findIndex(([href]) => href === path);
-                const start = here >= 0 ? here : Math.floor(last / 2);
-                update({ cy: clamp(t.clientY, 140, innerHeight - 140), y0: t.clientY, start, pos: start, cancel: false });
-                e.preventDefault();
-                return;
+                if (dx > SIDEWAYS_PX && dx > dy) {
+                    clearTimeout(hold); // 가로 몸짓(뒤로 가기 등)은 건드리지 않는다
+                    touch = null;
+                    return;
+                }
+                if (dy < OPEN_PX) return;
+                open(touch.y);
             }
             e.preventDefault(); // 돌리는 동안 화면이 스크롤되지 않게
+            const cur = spinRef.current!;
             // 다이얼처럼: 아래로 끌면 위쪽 메뉴가 가운데로 온다
-            const pos = clamp(s.start - (t.clientY - s.y0) / STEP_PX, 0, last);
-            const cancel = fromEdge(t.clientX) < CANCEL_PX;
+            const pos = clamp(cur.start - (t.clientY - cur.y0) / STEP_PX, 0, last);
+            const cancel = fromEdge(t.clientX) > CANCEL_PX;
             // 브라우저는 화면을 한 번이라도 누른 뒤에만 진동을 허용한다
-            if (Math.round(pos) !== Math.round(s.pos) && prefs.haptics && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8);
-            update({ ...s, pos, cancel });
+            if (Math.round(pos) !== Math.round(cur.pos) && prefs.haptics && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8);
+            update({ ...cur, pos, cancel });
         };
         const onEnd = (e: TouchEvent) => {
+            clearTimeout(hold);
             const s = spinRef.current;
             touch = null;
             if (!s) return;
@@ -132,6 +151,7 @@ export function WheelMenu() {
             removeEventListener("touchmove", onMove);
             removeEventListener("touchend", onEnd);
             removeEventListener("touchcancel", onEnd);
+            clearTimeout(hold);
             spinRef.current = null;
         };
     }, [on, right, prefs.haptics, path, router]);
@@ -142,8 +162,15 @@ export function WheelMenu() {
 
     return (
         <>
-            {/* 손잡이: 여기서 밀면 열린다는 표시 */}
-            <span aria-hidden="true" className={`pointer-events-none fixed top-[55%] z-40 h-16 w-[5px] -translate-y-1/2 rounded-full bg-line opacity-60 ${right ? "right-[3px]" : "left-[3px]"}`} />
+            {/* 손잡이: 엄지로 누르는 곳. 누르는 영역은 32×96px, 보이는 탭은 그 안쪽 가장자리.
+                touch-action:none이라 여기서 시작한 움직임은 스크롤되지 않는다 */}
+            <span
+                ref={handleRef}
+                aria-hidden="true"
+                className={`fixed top-[55%] z-40 flex h-24 w-8 -translate-y-1/2 touch-none items-center select-none [-webkit-touch-callout:none] ${right ? "right-0 justify-end pr-1" : "left-0 justify-start pl-1"}`}
+            >
+                <span className="h-20 w-2 rounded-full bg-accent opacity-50" />
+            </span>
             {spin && (
                 // 터치 동작을 돕는 보조 메뉴라 화면 읽기 프로그램에는 숨긴다 (같은 메뉴가 홈·설정에 있다)
                 <div aria-hidden="true" className="fixed inset-0 z-50 overflow-hidden bg-(--overlay) select-none">
@@ -183,7 +210,7 @@ export function WheelMenu() {
                         <p className="mt-1.5 text-[13px] text-ink-2">
                             {spin.cancel ? "놓으면 닫혀요" : `놓으면 ‘${WHEEL_ITEMS[selected][1]}’(으)로 넘어가요`}
                             <br />
-                            가장자리로 되돌리면 닫혀요
+                            화면 안쪽으로 빼면 닫혀요
                         </p>
                     </div>
                 </div>

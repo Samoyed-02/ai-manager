@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
-import { logout } from "@/lib/api";
-import { Icon, Page, SectionLabel, setTheme, Switch, type ThemePref, useThemePref } from "@/lib/ui";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { logout, splitErrors } from "@/lib/api";
+import { currentSubscription, disablePush, enablePush, pushAvailable, pushEnv, type PushView, pushView } from "@/lib/push";
+import { ErrorText, Icon, neutralButton, Page, primaryButton, SectionLabel, setTheme, Switch, type ThemePref, useThemePref } from "@/lib/ui";
 import { setWheelPrefs, useWheelPrefs } from "@/lib/wheel";
 
 const THEMES: readonly (readonly [ThemePref, string])[] = [
@@ -41,6 +42,90 @@ function Segmented<T extends string>({ labelId, options, value, onChange }: { la
     );
 }
 
+/** 휴대폰 알림(웹 푸시). 서버에 푸시 키가 없으면 통째로 숨긴다 */
+function PushSection() {
+    const [view, setView] = useState<PushView | "hidden" | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let stopped = false;
+        (async () => {
+            try {
+                if (!(await pushAvailable())) return void (stopped || setView("hidden"));
+                const env = pushEnv();
+                const sub = env.supported && env.permission === "granted" ? await currentSubscription() : null;
+                if (!stopped) setView(pushView({ ...env, subscribed: !!sub }));
+            } catch (e) {
+                if (!stopped) setError(splitErrors(e, []).form);
+            }
+        })();
+        return () => {
+            stopped = true;
+        };
+    }, []);
+
+    const run = async (action: () => Promise<PushView>) => {
+        setBusy(true);
+        setError("");
+        try {
+            setView(await action());
+        } catch (e) {
+            setError(splitErrors(e, []).form);
+        } finally {
+            setBusy(false);
+        }
+    };
+    const turnOn = () => run(async () => ((await enablePush()) ? "on" : pushView({ ...pushEnv(), subscribed: false })));
+    const turnOff = () => run(async () => (await disablePush(), "off"));
+
+    if (view === "hidden" || (view === null && !error)) return null;
+    return (
+        <>
+            <SectionLabel>알림</SectionLabel>
+            <section className="flex flex-col gap-3 rounded-[18px] bg-surface p-4">
+                <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                        <p className="text-[15px] font-bold">휴대폰 알림</p>
+                        <p className="mt-0.5 text-[13px] text-ink-2">
+                            {view === "on" ? "켜져 있어요. 목표 마감과 루틴 소식이 이 기기로 와요" : "목표 마감과 루틴 소식을 휴대폰 알림으로 받아요"}
+                        </p>
+                    </div>
+                    {view === "on" && (
+                        <button type="button" onClick={turnOff} disabled={busy} className={neutralButton}>
+                            끄기
+                        </button>
+                    )}
+                </div>
+                {view === "off" && (
+                    <button type="button" onClick={turnOn} disabled={busy} className={primaryButton}>
+                        <Icon name="bell" size={18} />
+                        {busy ? "켜는 중…" : "휴대폰 알림 켜기"}
+                    </button>
+                )}
+                {view === "install" && (
+                    <div className="rounded-xl bg-muted-bg p-3.5 text-[13px] leading-relaxed text-body">
+                        <p className="font-bold text-ink">아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있어요</p>
+                        <ol className="mt-1.5 list-decimal pl-4.5">
+                            <li>사파리 아래쪽 공유 버튼을 누르고 「홈 화면에 추가」를 골라요</li>
+                            <li>홈 화면에 생긴 수피 앱을 열어요</li>
+                            <li>비밀번호와 인증 코드로 한 번 더 로그인해요 (앱과 사파리는 로그인이 따로예요)</li>
+                            <li>설정에서 휴대폰 알림을 켜요</li>
+                        </ol>
+                    </div>
+                )}
+                {view === "unsupported" && <p className="text-[13px] text-ink-2">이 브라우저에서는 휴대폰 알림을 받을 수 없어요. 아이폰은 iOS 16.4 이상이 필요해요.</p>}
+                {view === "denied" && (
+                    <p className="rounded-xl bg-muted-bg p-3.5 text-[13px] leading-relaxed text-body">
+                        알림 권한이 꺼져 있어요. 아이폰 <b className="text-ink">설정 → 알림 → 수피</b>에서 알림 허용을 켠 뒤 이 화면을 다시 열어 주세요.
+                    </p>
+                )}
+                <ErrorText>{error}</ErrorText>
+            </section>
+        </>
+    );
+}
+
 const rowClass = "flex min-h-13 items-center gap-2 border-b border-line-soft px-4 text-[15px] last:border-b-0";
 
 export default function SettingsPage() {
@@ -50,12 +135,14 @@ export default function SettingsPage() {
 
     return (
         <Page title="설정">
+            {signedIn && <PushSection />}
+
             <SectionLabel>한손 메뉴</SectionLabel>
             <section className="flex flex-col gap-4 rounded-[18px] bg-surface p-4">
                 <div className="flex items-center gap-3">
                     <div className="min-w-0 flex-1">
                         <p className="text-[15px] font-bold">돌림판 메뉴</p>
-                        <p className="mt-0.5 text-[13px] text-ink-2">화면 가장자리에서 안쪽으로 밀고, 손가락을 뗀 채로 위아래로 돌려요</p>
+                        <p className="mt-0.5 text-[13px] text-ink-2">가장자리 손잡이를 누른 채 위아래로 움직여 돌리고, 손을 떼면 넘어가요</p>
                     </div>
                     <Switch checked={wheel.enabled} onChange={(enabled) => setWheelPrefs({ enabled })} label="돌림판 메뉴" />
                 </div>
