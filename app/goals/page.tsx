@@ -4,16 +4,27 @@ import { type FormEvent, useState } from "react";
 import {
     ACTIVITY_CATEGORIES,
     type ActivityCategory,
+    Badge,
+    CATEGORY_TONE,
+    ChipGroup,
+    ChoiceChips,
     cardClass,
+    EmptyText,
     ErrorText,
+    Fab,
     Field,
+    formatMinutes,
     inputClass,
+    neutralButton,
     Page,
-    primaryButton,
+    ProgressBar,
     sendJson,
+    Sheet,
+    SheetActions,
     subtleButton,
     useForm,
     useList,
+    dday,
 } from "@/lib/ui";
 
 const STATUSES = { ACTIVE: "진행 중", DONE: "달성", DROPPED: "중단" } as const;
@@ -26,22 +37,45 @@ type Goal = {
     status: Status;
     weeklyTargetMinutes: number | null;
     dueDate: string | null;
-    progress: string;
+    thisWeekMinutes: number;
+    daysLeft: number | null;
 };
 type Draft = { title: string; category: ActivityCategory; description: string; weeklyTargetMinutes: string; dueDate: string; status: Status };
 const empty: Draft = { title: "", category: "STUDY", description: "", weeklyTargetMinutes: "", dueDate: "", status: "ACTIVE" };
 
 export default function GoalsPage() {
-    const [filter, setFilter] = useState<Status | "">("ACTIVE");
-    const goals = useList<Goal>(filter ? `/goals?status=${filter}` : "/goals");
+    const [filter, setFilter] = useState<Status>("ACTIVE");
+    // 칩마다 개수를 보여 주려고 전부 받아서 화면에서 나눈다
+    const goals = useList<Goal>("/goals");
     const form = useForm(["title", "category", "description", "weeklyTargetMinutes", "dueDate", "status"]);
+    const [sheet, setSheet] = useState(false);
     const [editing, setEditing] = useState<string | null>(null);
     const [draft, setDraft] = useState<Draft>(empty);
 
-    const reset = () => {
+    const close = () => {
+        setSheet(false);
         setEditing(null);
         setDraft(empty);
         form.reset();
+    };
+
+    const openNew = () => {
+        close();
+        setSheet(true);
+    };
+
+    const openEdit = (g: Goal) => {
+        setEditing(g.id);
+        setDraft({
+            title: g.title,
+            category: g.category,
+            description: g.description ?? "",
+            weeklyTargetMinutes: g.weeklyTargetMinutes?.toString() ?? "",
+            dueDate: g.dueDate ?? "",
+            status: g.status,
+        });
+        form.reset();
+        setSheet(true);
     };
 
     const save = async (e: FormEvent) => {
@@ -54,7 +88,7 @@ export default function GoalsPage() {
         };
         const ok = await form.submit(() => (editing ? sendJson(`/goals/${editing}`, "PUT", body) : sendJson("/goals", "POST", body)));
         if (ok) {
-            reset();
+            close();
             goals.reload();
         }
     };
@@ -62,114 +96,105 @@ export default function GoalsPage() {
     const setStatus = (g: Goal, status: Status) => form.submit(() => sendJson(`/goals/${g.id}`, "PUT", { status })).then(() => goals.reload());
 
     // 서버는 null을 "바꾸지 않음"으로 받아 수정 때 비워도 기존 값이 남는다
-    const keepHint = editing ? " (비우면 기존 값 유지)" : "";
+    const keepHint = editing ? "비우면 기존 값 유지" : "선택";
+    const count = (s: Status) => goals.items?.filter((g) => g.status === s).length ?? 0;
+    const shown = goals.items?.filter((g) => g.status === filter);
 
     return (
         <Page title="목표">
-            <form onSubmit={save} className={`${cardClass} mb-6 space-y-3`}>
-                <Field label="목표" error={form.fields.title}>
-                    <input required maxLength={100} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className={inputClass} />
-                </Field>
-                <Field label="분류" error={form.fields.category}>
-                    <select value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value as ActivityCategory })} className={inputClass}>
-                        {Object.entries(ACTIVITY_CATEGORIES).map(([k, v]) => (
-                            <option key={k} value={k}>
-                                {v}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <Field label="설명 (선택)" error={form.fields.description}>
-                    <textarea maxLength={1000} rows={2} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} className={inputClass} />
-                </Field>
-                <Field label={`주간 목표 시간(분, 선택)${keepHint}`} error={form.fields.weeklyTargetMinutes}>
-                    <input type="number" min={1} max={10080} value={draft.weeklyTargetMinutes} onChange={(e) => setDraft({ ...draft, weeklyTargetMinutes: e.target.value })} className={inputClass} />
-                </Field>
-                <Field label={`마감일 (선택)${keepHint}`} error={form.fields.dueDate}>
-                    <input type="date" value={draft.dueDate} onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })} className={inputClass} />
-                </Field>
-                {editing && (
-                    <Field label="상태" error={form.fields.status}>
-                        <select value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as Status })} className={inputClass}>
-                            {Object.entries(STATUSES).map(([k, v]) => (
-                                <option key={k} value={k}>
-                                    {v}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                )}
-                <ErrorText>{form.error}</ErrorText>
-                <div className="flex gap-2">
-                    <button type="submit" disabled={form.busy} className={primaryButton}>
-                        {editing ? "수정 저장" : "목표 추가"}
-                    </button>
-                    {editing && (
-                        <button type="button" onClick={reset} className={subtleButton}>
-                            취소
-                        </button>
-                    )}
-                </div>
-            </form>
-
-            <label className="mb-3 flex items-center gap-2 text-sm text-gray-600">
-                상태
-                <select value={filter} onChange={(e) => setFilter(e.target.value as Status | "")} className="rounded border border-gray-300 bg-white p-1.5">
-                    <option value="">전체</option>
-                    {Object.entries(STATUSES).map(([k, v]) => (
-                        <option key={k} value={k}>
-                            {v}
-                        </option>
-                    ))}
-                </select>
-            </label>
-            <ErrorText>{goals.error}</ErrorText>
-            {goals.items?.length === 0 && <p className="text-sm text-gray-600">목표가 없습니다.</p>}
-            <ul className="space-y-2">
-                {goals.items?.map((g) => (
-                    <li key={g.id} className={cardClass}>
-                        <div className="mb-1 text-xs text-gray-600">
-                            {ACTIVITY_CATEGORIES[g.category]} · {STATUSES[g.status]}
-                        </div>
-                        <p className="text-sm font-bold">{g.progress}</p>
-                        {g.description && <p className="mt-1 line-clamp-3 text-sm text-gray-700">{g.description}</p>}
-                        <div className="mt-2 flex flex-wrap gap-2">
-                            {g.status === "ACTIVE" ? (
-                                <>
-                                    <button onClick={() => window.confirm(`"${g.title}" 목표를 달성으로 바꿀까요?`) && setStatus(g, "DONE")} className={subtleButton}>
-                                        달성
-                                    </button>
-                                    <button onClick={() => window.confirm(`"${g.title}" 목표를 중단할까요?`) && setStatus(g, "DROPPED")} className={subtleButton}>
-                                        중단
-                                    </button>
-                                </>
-                            ) : (
-                                <button onClick={() => setStatus(g, "ACTIVE")} className={subtleButton}>
-                                    다시 진행
-                                </button>
+            <ChipGroup
+                label="상태"
+                options={(Object.keys(STATUSES) as Status[]).map((s) => [s, goals.items ? `${STATUSES[s]} ${count(s)}` : STATUSES[s]] as const)}
+                value={filter}
+                onChange={setFilter}
+            />
+            <ErrorText>{goals.error || (sheet ? "" : form.error)}</ErrorText>
+            {shown?.length === 0 && <EmptyText>{STATUSES[filter]}인 목표가 없어요.</EmptyText>}
+            <ul className="flex flex-col gap-2.5">
+                {shown?.map((g) => {
+                    const target = g.weeklyTargetMinutes;
+                    const ratio = target ? g.thisWeekMinutes / target : 0;
+                    return (
+                        <li key={g.id} className={`${cardClass} flex flex-col gap-2.5`}>
+                            <div className="flex items-center justify-between gap-2">
+                                <Badge tone={CATEGORY_TONE[g.category]}>{ACTIVITY_CATEGORIES[g.category]}</Badge>
+                                {g.daysLeft != null && g.status === "ACTIVE" && <span className="text-xs font-bold text-warning-fg">{dday(g.daysLeft)}</span>}
+                            </div>
+                            <p className="text-base font-bold">{g.title}</p>
+                            {g.description && <p className="line-clamp-3 text-sm leading-normal text-body">{g.description}</p>}
+                            {target && (
+                                <div className="flex flex-col gap-1.5">
+                                    <div className="flex justify-between text-[13px]">
+                                        <span className="text-ink-2">이번 주</span>
+                                        <span className="font-bold">
+                                            {formatMinutes(g.thisWeekMinutes)} / {formatMinutes(target)}
+                                        </span>
+                                    </div>
+                                    <ProgressBar value={ratio} tone={ratio >= 1 ? "success" : "brand"} />
+                                </div>
                             )}
-                            <button
-                                onClick={() => {
-                                    setEditing(g.id);
-                                    setDraft({
-                                        title: g.title,
-                                        category: g.category,
-                                        description: g.description ?? "",
-                                        weeklyTargetMinutes: g.weeklyTargetMinutes?.toString() ?? "",
-                                        dueDate: g.dueDate ?? "",
-                                        status: g.status,
-                                    });
-                                    form.reset();
-                                    window.scrollTo({ top: 0, behavior: "smooth" });
-                                }}
-                                className={subtleButton}
-                            >
-                                수정
-                            </button>
-                        </div>
-                    </li>
-                ))}
+                            <div className="flex flex-wrap gap-2">
+                                {g.status === "ACTIVE" ? (
+                                    <>
+                                        <button onClick={() => window.confirm(`"${g.title}" 목표를 달성으로 바꿀까요?`) && setStatus(g, "DONE")} className={subtleButton}>
+                                            달성
+                                        </button>
+                                        <button onClick={() => window.confirm(`"${g.title}" 목표를 중단할까요?`) && setStatus(g, "DROPPED")} className={neutralButton}>
+                                            중단
+                                        </button>
+                                    </>
+                                ) : (
+                                    <button onClick={() => setStatus(g, "ACTIVE")} className={subtleButton}>
+                                        다시 진행
+                                    </button>
+                                )}
+                                <button onClick={() => openEdit(g)} className={neutralButton}>
+                                    수정
+                                </button>
+                            </div>
+                        </li>
+                    );
+                })}
             </ul>
+
+            <Fab onClick={openNew}>목표 추가</Fab>
+
+            <Sheet open={sheet} onClose={close} title={editing ? "목표 수정" : "목표 추가"}>
+                <form onSubmit={save} className="flex flex-col gap-4">
+                    <Field label="목표" error={form.fields.title}>
+                        <input required maxLength={100} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="예: Spring 백엔드 공부" className={inputClass} />
+                    </Field>
+                    <ChoiceChips
+                        legend="분류"
+                        options={Object.entries(ACTIVITY_CATEGORIES) as [ActivityCategory, string][]}
+                        value={draft.category}
+                        onChange={(category) => setDraft({ ...draft, category })}
+                        error={form.fields.category}
+                    />
+                    <Field label="설명" hint="선택" error={form.fields.description}>
+                        <textarea maxLength={1000} rows={2} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} className={`${inputClass} resize-none`} />
+                    </Field>
+                    <div className="grid grid-cols-2 gap-3">
+                        <Field label="주간 목표(분)" hint={keepHint} error={form.fields.weeklyTargetMinutes}>
+                            <input type="number" min={1} max={10080} value={draft.weeklyTargetMinutes} onChange={(e) => setDraft({ ...draft, weeklyTargetMinutes: e.target.value })} className={inputClass} />
+                        </Field>
+                        <Field label="마감일" hint={keepHint} error={form.fields.dueDate}>
+                            <input type="date" value={draft.dueDate} onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })} className={inputClass} />
+                        </Field>
+                    </div>
+                    {editing && (
+                        <ChoiceChips
+                            legend="상태"
+                            options={Object.entries(STATUSES) as [Status, string][]}
+                            value={draft.status}
+                            onChange={(status) => setDraft({ ...draft, status })}
+                            error={form.fields.status}
+                        />
+                    )}
+                    <ErrorText>{form.error}</ErrorText>
+                    <SheetActions onCancel={close} busy={form.busy} submitLabel={editing ? "저장" : "추가"} />
+                </form>
+            </Sheet>
         </Page>
     );
 }

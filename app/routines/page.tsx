@@ -3,17 +3,21 @@
 import { type FormEvent, useState } from "react";
 import { splitErrors } from "@/lib/api";
 import {
+    ChoiceChips,
     cardClass,
     confirmDelete,
     dangerButton,
+    EmptyText,
     ErrorText,
+    Fab,
     Field,
-    formatDateTime,
+    formatWhen,
     inputClass,
     Page,
-    primaryButton,
     sendJson,
-    subtleButton,
+    Sheet,
+    SheetActions,
+    Switch,
     useForm,
     useList,
 } from "@/lib/ui";
@@ -52,23 +56,36 @@ const empty: Draft = { title: "", kind: "REMINDER", message: "", time: "08:00", 
 export default function RoutinesPage() {
     const routines = useList<Routine>("/routines");
     const form = useForm(["title", "kind", "message", "time", "days", "enabled"]);
+    const [sheet, setSheet] = useState(false);
     const [editing, setEditing] = useState<string | null>(null);
     const [draft, setDraft] = useState<Draft>(empty);
     const [error, setError] = useState("");
+    const [toggling, setToggling] = useState<string | null>(null);
 
-    const reset = () => {
+    const close = () => {
+        setSheet(false);
         setEditing(null);
         setDraft(empty);
         form.reset();
     };
 
+    const openNew = () => {
+        close();
+        setSheet(true);
+    };
+
+    const openEdit = (r: Routine) => {
+        setEditing(r.id);
+        setDraft({ title: r.title, kind: r.kind, message: r.message, time: r.time, days: r.days, enabled: r.enabled });
+        form.reset();
+        setSheet(true);
+    };
+
     const save = async (e: FormEvent) => {
         e.preventDefault();
-        const ok = await form.submit(() =>
-            editing ? sendJson(`/routines/${editing}`, "PUT", draft) : sendJson("/routines", "POST", draft),
-        );
+        const ok = await form.submit(() => (editing ? sendJson(`/routines/${editing}`, "PUT", draft) : sendJson("/routines", "POST", draft)));
         if (ok) {
-            reset();
+            close();
             routines.reload();
         }
     };
@@ -83,104 +100,119 @@ export default function RoutinesPage() {
         }
     };
 
-    const toggleDay = (code: string) =>
-        setDraft({ ...draft, days: draft.days.includes(code) ? draft.days.filter((d) => d !== code) : [...draft.days, code] });
+    const toggle = async (r: Routine) => {
+        setToggling(r.id);
+        await run(() => sendJson(`/routines/${r.id}`, "PUT", { enabled: !r.enabled }));
+        setToggling(null);
+    };
+
+    const remove = async () => {
+        if (!editing) return;
+        const title = draft.title;
+        await run(async () => {
+            if (await confirmDelete(`/routines/${editing}`, `"${title}" 루틴을 삭제할까요?`)) close();
+        });
+    };
+
+    const toggleDay = (code: string) => setDraft({ ...draft, days: draft.days.includes(code) ? draft.days.filter((d) => d !== code) : [...draft.days, code] });
 
     return (
-        <Page title="루틴">
-            <form onSubmit={save} className={`${cardClass} mb-6 space-y-3`}>
-                <Field label="이름" error={form.fields.title}>
-                    <input required maxLength={100} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className={inputClass} />
-                </Field>
-                <Field label="종류" error={form.fields.kind}>
-                    <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as Kind })} className={inputClass}>
-                        {Object.entries(KINDS).map(([k, v]) => (
-                            <option key={k} value={k}>
-                                {v.label}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
-                <Field label={KINDS[draft.kind].hint} error={form.fields.message}>
-                    <textarea required maxLength={2000} rows={2} value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })} className={inputClass} />
-                </Field>
-                <Field label="시각 (한국 시간)" error={form.fields.time}>
-                    <input type="time" required value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} className={inputClass} />
-                </Field>
-                <fieldset className="text-sm">
-                    <legend className="mb-1 text-gray-600">요일 (선택하지 않으면 매일)</legend>
-                    <div className="flex flex-wrap gap-3">
-                        {DAYS.map(([code, label]) => (
-                            <label key={code} className="flex items-center gap-1">
-                                <input type="checkbox" checked={draft.days.includes(code)} onChange={() => toggleDay(code)} />
-                                {label}
-                            </label>
-                        ))}
-                    </div>
-                    {form.fields.days && <span className="mt-1 block text-red-600">{form.fields.days}</span>}
-                </fieldset>
-                {editing && (
-                    <label className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} />
-                        켜기
-                    </label>
-                )}
-                <ErrorText>{form.error}</ErrorText>
-                <div className="flex gap-2">
-                    <button type="submit" disabled={form.busy} className={primaryButton}>
-                        {editing ? "수정 저장" : "루틴 추가"}
-                    </button>
-                    {editing && (
-                        <button type="button" onClick={reset} className={subtleButton}>
-                            취소
-                        </button>
-                    )}
-                </div>
-            </form>
-
+        <Page title="루틴" intro="정해진 시각에 수피가 알림을 보내거나 회고를 써요 · 한국 시간">
             <ErrorText>{error || routines.error}</ErrorText>
-            {routines.items?.length === 0 && <p className="text-sm text-gray-600">루틴이 없습니다.</p>}
-            <ul className="space-y-2">
+            {routines.items?.length === 0 && <EmptyText>루틴이 없어요. 아래 버튼으로 만들어 보세요.</EmptyText>}
+            <ul className="flex flex-col gap-2.5">
                 {routines.items?.map((r) => (
-                    <li key={r.id} className={`${cardClass} ${r.enabled ? "" : "opacity-60"}`}>
-                        <div className="mb-1 flex justify-between gap-2 text-xs text-gray-600">
-                            <span>
-                                {KINDS[r.kind].label} · {r.schedule}
-                                {!r.enabled && " · 꺼짐"}
-                            </span>
-                            {r.enabled && <span>다음 {formatDateTime(r.nextRunAt)}</span>}
+                    <li key={r.id} className={`${cardClass} flex flex-col gap-2.5`}>
+                        <div className="flex items-start justify-between gap-3">
+                            {/* 카드를 누르면 수정 시트가 열린다 */}
+                            <button onClick={() => openEdit(r)} className="min-w-0 text-left">
+                                <p className={`text-[28px] leading-[1.1] font-extrabold tracking-tight ${r.enabled ? "" : "text-neutral-dot"}`}>{r.time}</p>
+                                <p className={`mt-1.5 truncate text-[15px] font-bold ${r.enabled ? "" : "text-ink-3"}`}>{r.title}</p>
+                            </button>
+                            <Switch checked={r.enabled} onChange={() => toggle(r)} disabled={toggling === r.id} label={`${r.title} ${r.enabled ? "켜짐" : "꺼짐"}`} />
                         </div>
-                        <p className="font-bold">{r.title}</p>
-                        <p className="mb-2 line-clamp-2 text-sm text-gray-700">{r.message}</p>
-                        <div className="flex gap-2">
-                            <button onClick={() => run(() => sendJson(`/routines/${r.id}`, "PUT", { enabled: !r.enabled }))} className={subtleButton}>
-                                {r.enabled ? "끄기" : "켜기"}
-                            </button>
-                            <button
-                                onClick={() => {
-                                    setEditing(r.id);
-                                    setDraft({ title: r.title, kind: r.kind, message: r.message, time: r.time, days: r.days, enabled: r.enabled });
-                                    form.reset();
-                                    window.scrollTo({ top: 0, behavior: "smooth" });
-                                }}
-                                className={subtleButton}
-                            >
-                                수정
-                            </button>
-                            <button
-                                onClick={() =>
-                                    run(async () => {
-                                        if ((await confirmDelete(`/routines/${r.id}`, `"${r.title}" 루틴을 삭제할까요?`)) && editing === r.id) reset();
-                                    })
-                                }
-                                className={dangerButton}
-                            >
-                                삭제
-                            </button>
-                        </div>
+                        {r.days.length > 0 && r.days.length < 7 && (
+                            <div className={`flex gap-1 ${r.enabled ? "" : "opacity-45"}`} aria-label={`요일: ${r.schedule}`}>
+                                {DAYS.map(([code, label]) => {
+                                    const on = r.days.includes(code);
+                                    return (
+                                        <span key={code} aria-hidden="true" className={`flex h-7 w-8 items-center justify-center rounded-lg text-xs ${on ? "bg-brand-subtle font-bold text-on-subtle" : "bg-page text-neutral-dot"}`}>
+                                            {label}
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                        )}
+                        <p className={`text-xs ${r.enabled ? "text-ink-2" : "text-ink-3"}`}>
+                            {KINDS[r.kind].label} · {r.schedule} · {r.enabled ? `다음 ${formatWhen(r.nextRunAt)}` : "꺼짐"}
+                        </p>
                     </li>
                 ))}
             </ul>
+
+            <Fab onClick={openNew}>루틴 추가</Fab>
+
+            <Sheet open={sheet} onClose={close} title={editing ? "루틴 수정" : "루틴 추가"}>
+                <form onSubmit={save} className="flex flex-col gap-4">
+                    <Field label="이름" error={form.fields.title}>
+                        <input required maxLength={100} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="예: 아침 브리핑" className={inputClass} />
+                    </Field>
+                    <ChoiceChips
+                        legend="종류"
+                        options={Object.entries(KINDS).map(([k, v]) => [k as Kind, v.label] as const)}
+                        value={draft.kind}
+                        onChange={(kind) => setDraft({ ...draft, kind })}
+                        error={form.fields.kind}
+                    />
+                    <Field label={KINDS[draft.kind].hint} error={form.fields.message}>
+                        <textarea required maxLength={2000} rows={2} value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })} className={`${inputClass} resize-none`} />
+                    </Field>
+                    <Field label="시각" hint="한국 시간" error={form.fields.time}>
+                        <input type="time" required value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} className={inputClass} />
+                    </Field>
+                    <fieldset>
+                        <legend className="mb-2 text-[13px] font-medium text-body">
+                            요일 <span className="ml-1 font-normal text-ink-3">고르지 않으면 매일</span>
+                        </legend>
+                        <div className="flex gap-1.5">
+                            {DAYS.map(([code, label]) => {
+                                const on = draft.days.includes(code);
+                                return (
+                                    <button
+                                        key={code}
+                                        type="button"
+                                        aria-pressed={on}
+                                        onClick={() => toggleDay(code)}
+                                        className={`h-11 flex-1 rounded-xl text-[13px] ${on ? "bg-brand font-bold text-on-brand" : "bg-muted-bg text-body"}`}
+                                    >
+                                        {label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {form.fields.days && <span className="mt-1 block text-[13px] text-danger-fg">{form.fields.days}</span>}
+                    </fieldset>
+                    {editing && (
+                        <div className="flex items-center justify-between text-[13px] font-medium text-body">
+                            켜기
+                            <Switch checked={draft.enabled} onChange={(enabled) => setDraft({ ...draft, enabled })} label="루틴 켜기" />
+                        </div>
+                    )}
+                    <ErrorText>{form.error || (sheet ? error : "")}</ErrorText>
+                    <SheetActions
+                        onCancel={close}
+                        busy={form.busy}
+                        submitLabel={editing ? "저장" : "추가"}
+                        extra={
+                            editing && (
+                                <button type="button" onClick={remove} className={`${dangerButton} self-center`}>
+                                    루틴 삭제
+                                </button>
+                            )
+                        }
+                    />
+                </form>
+            </Sheet>
         </Page>
     );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
     type FunctionDeclaration,
     GoogleGenAI,
@@ -15,6 +14,7 @@ import { addFragment, beginCall, breakTurn, type CallRecord, endCall, flushCalls
 import { LIVE_CONFIG, LIVE_MODEL } from "@/lib/live-config";
 import { loadDeclarations, LOCAL_DECLARATIONS, runTool } from "@/lib/voice-tools";
 import { FOLLOW_UP_MS, WAKE_PATTERN, WakeGate } from "@/lib/wake-gate";
+import { BackLink, Icon } from "@/lib/ui";
 
 const API_VERSION = "v1beta";
 const WAKE_NAME = "수피";
@@ -117,9 +117,9 @@ const sendCall = (call: CallRecord) =>
 
 type Note = { text: string; tone: "ok" | "warn" | "error" };
 const NOTE_CLASS: Record<Note["tone"], string> = {
-    ok: "bg-violet-100 text-violet-900",
-    warn: "bg-amber-100 text-amber-900",
-    error: "bg-red-100 text-red-800",
+    ok: "bg-brand-subtle text-on-subtle",
+    warn: "bg-warning-bg text-warning-fg",
+    error: "bg-danger-bg text-danger-fg",
 };
 
 type Refs = {
@@ -622,53 +622,56 @@ export default function VoicePage() {
         listening: "듣고 있어요",
         replying: "답하는 중",
     }[phase];
-    const dot = { idle: "bg-gray-400", standby: "bg-green-600", listening: "bg-violet-600", replying: "bg-violet-600" }[phase];
+    const hint = { idle: "원을 누르면 수피와 연결돼요", standby: "원을 누르면 이름 없이 바로 말할 수 있어요", listening: "말을 마치면 수피가 답해요", replying: "원을 누르면 바로 말할 수 있어요" }[phase];
 
     return (
-        <main className="mx-auto flex h-dvh w-full max-w-md flex-col px-5 pt-4 pb-8">
-            <header className="flex h-11 items-center justify-between">
-                <Link href="/" aria-label="홈으로" className="flex size-11 items-center justify-center rounded-full text-gray-700">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M15 18l-6-6 6-6" />
-                    </svg>
-                </Link>
-                <span role="status" className="max-w-[70%] truncate text-sm text-gray-600">
-                    {status}
+        <main className="mx-auto flex h-dvh w-full max-w-md flex-col items-center bg-[linear-gradient(180deg,var(--color-page)_0%,#fff_100%)] px-5 pt-4 pb-10">
+            <header className="flex w-full items-center justify-between">
+                <BackLink />
+                <span className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium ${active ? "bg-success-bg text-success-fg" : "bg-neutral-bg text-body"}`}>
+                    <span className={`size-2 rounded-full ${active ? "bg-success-dot" : "bg-neutral-dot"}`} />
+                    {active ? "연결됨" : "연결 안 됨"}
                 </span>
+                <span className="w-11" />
             </header>
 
-            <div className="flex flex-1 flex-col items-center justify-center gap-6">
-                <button
-                    ref={orbRef}
-                    onClick={() => (phase === "idle" ? start() : wakeUp())}
-                    aria-label={phase === "idle" ? label : "이름 없이 바로 말하기"}
-                    data-phase={phase}
-                    className="orb"
-                >
-                    <span className="orb-shape">
-                        <span className="orb-fill" />
-                    </span>
-                    <span className="orb-char" aria-hidden="true" />
-                </button>
-                <p className="min-h-5 text-sm text-gray-600">{phase === "standby" ? "원을 누르면 이름 없이 바로 말할 수 있어요" : ""}</p>
-            </div>
-
-            {note && <p className={`mb-5 self-center rounded-full px-4 py-2 text-center text-sm ${NOTE_CLASS[note.tone]}`}>{note.text}</p>}
-
-            <div className="flex items-center justify-between gap-3">
-                <span className="flex min-h-11 items-center gap-2 rounded-full bg-gray-100 px-4 text-sm text-gray-900">
-                    <span className={`size-2 rounded-full ${dot}`} />
-                    {label}
-                </span>
-                {active && (
-                    <button onClick={stop} aria-label="연결 끊기" className="flex size-13 items-center justify-center rounded-full bg-red-600 text-white">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M18 6L6 18" />
-                            <path d="M6 6l12 12" />
-                        </svg>
+            <div className="flex w-full flex-1 flex-col items-center justify-center">
+                {/* 원 둘레의 옅은 테두리 두 겹 */}
+                <div className="relative flex size-[250px] items-center justify-center rounded-full bg-brand-track">
+                    <span className="absolute inset-[18px] rounded-full bg-brand-subtle" aria-hidden="true" />
+                    <button
+                        ref={orbRef}
+                        onClick={() => (phase === "idle" ? start() : wakeUp())}
+                        aria-label={phase === "idle" ? label : "이름 없이 바로 말하기"}
+                        data-phase={phase}
+                        className="orb"
+                        style={{ width: 190, height: 190 }}
+                    >
+                        <span className="orb-shape">
+                            <span className="orb-fill" />
+                        </span>
+                        <span className="orb-char" aria-hidden="true" />
                     </button>
-                )}
+                </div>
+                <h1 className="mt-9 text-center text-[26px] font-extrabold tracking-tight">{label}</h1>
+                <p className="mt-2 min-h-5 text-center text-sm text-ink-2">{hint}</p>
+                <p role="status" className="mt-2 min-h-5 max-w-full truncate text-center text-xs text-ink-3">
+                    {status}
+                </p>
             </div>
+
+            {note && <p className={`mb-5 rounded-full px-4 py-2 text-center text-sm ${NOTE_CLASS[note.tone]}`}>{note.text}</p>}
+
+            {active && (
+                <div className="flex flex-col items-center gap-2">
+                    <button onClick={stop} aria-label="연결 끊기" className="flex size-16 items-center justify-center rounded-full bg-danger-dot text-white shadow-[0_8px_20px_rgba(217,45,32,0.3)]">
+                        <Icon name="phone-off" size={26} />
+                    </button>
+                    <span className="text-xs text-ink-2" aria-hidden="true">
+                        연결 끊기
+                    </span>
+                </div>
+            )}
         </main>
     );
 }
