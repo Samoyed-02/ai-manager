@@ -21,9 +21,8 @@ const STATUS_NOTE: Partial<Record<Status, string>> = {
 
 function Avatar() {
     return (
-        <span className="relative size-8 shrink-0 overflow-hidden rounded-full soopi-circle" aria-hidden="true">
-            <Image src="/soopi.png" alt="" width={392} height={517} className="absolute -bottom-[6%] left-1/2 w-[76%] -translate-x-1/2" />
-        </span>
+        // 앱 아이콘 그림을 프로필 사진으로 쓴다
+        <Image src="/icon-192.png" alt="" aria-hidden="true" width={192} height={192} className="size-8 shrink-0 rounded-full" />
     );
 }
 
@@ -68,7 +67,11 @@ function TaskCard({ taskId, instruction }: TaskRef) {
                     <span className="text-xs text-ink-3">확인 중…</span>
                 )}
             </div>
-            <p className="line-clamp-2 text-sm leading-normal">{instruction}</p>
+            <div className="flex items-center gap-2.5">
+                <p className="line-clamp-2 flex-1 text-sm leading-normal">{instruction}</p>
+                {/* 작업 중에는 펜을 들고 생각하는 수피 */}
+                {(status === "PENDING" || status === "RUNNING") && <Image src="/pose-think.png" alt="" width={386} height={338} className="w-16 shrink-0" />}
+            </div>
             {(status === "PENDING" || status === "RUNNING") && (
                 <div className="h-1 overflow-hidden rounded-full bg-divider" aria-hidden="true">
                     <div className={`h-full rounded-full ${status === "RUNNING" ? "w-1/2 animate-pulse bg-warning-dot" : "w-1/6 bg-neutral-dot"}`} />
@@ -220,7 +223,7 @@ export default function ChatPage() {
                         ))}
                     </select>
                 </label>
-                <button onClick={newConv} disabled={busy} aria-label="새 대화" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-subtle text-accent disabled:opacity-40">
+                <button onClick={newConv} disabled={busy} aria-label="새 대화" className="btn-soft flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-subtle text-accent disabled:opacity-40">
                     <Icon name="plus" />
                 </button>
                 {convId && (
@@ -286,7 +289,7 @@ export default function ChatPage() {
                         placeholder="수피에게 메시지 보내기"
                         className="max-h-40 min-h-11 flex-1 resize-none rounded-[22px] border border-line bg-page px-4 py-[11px] text-[15px] outline-none [field-sizing:content] read-only:opacity-60 focus:border-accent"
                     />
-                    <button onClick={send} disabled={busy} aria-label="보내기" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand disabled:opacity-40">
+                    <button onClick={send} disabled={busy} aria-label="보내기" className="btn-3d flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand disabled:opacity-40">
                         <Icon name="arrow-up" />
                     </button>
                 </div>
