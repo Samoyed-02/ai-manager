@@ -1,11 +1,27 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { ApiError, login, loginDemo } from "@/lib/api";
 import { DEMO } from "@/lib/demo";
 
-const inputClass = "w-full rounded-lg border border-gray-300 bg-white p-3 text-sm outline-none";
+const inputClass = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none placeholder:text-ink-3 focus:border-accent aria-invalid:border-danger-fg";
+const labelClass = "flex flex-col gap-1.5 text-[13px] font-medium text-body";
+const fieldError = "font-normal text-danger-fg";
+const submitClass = "h-14 w-full rounded-full bg-brand text-base font-bold text-on-brand disabled:opacity-40";
+
+function Hero({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <div className="flex flex-col items-center pt-[clamp(2rem,9vh,4.5rem)] text-center">
+            <div className="relative size-24 overflow-hidden rounded-full soopi-circle shadow-[0_0_0_8px_var(--color-brand-track)]">
+                <Image src="/soopi.png" alt="" width={392} height={517} priority className="absolute -bottom-[4%] left-1/2 w-[68%] -translate-x-1/2" />
+            </div>
+            <h1 className="mt-7 text-2xl font-extrabold tracking-tight">{title}</h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{children}</p>
+        </div>
+    );
+}
 
 function formatWait(seconds: number) {
     return seconds >= 60 ? `${Math.floor(seconds / 60)}분 ${seconds % 60}초` : `${seconds}초`;
@@ -66,82 +82,95 @@ export default function LoginPage() {
     // 데모 배포: 비밀번호·인증 코드 없이 가상 인물 계정으로 들어간다
     if (DEMO) {
         return (
-            <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 p-6">
-                <h1 className="text-2xl font-bold">수피 데모</h1>
-                <p className="text-sm leading-relaxed text-gray-600">
+            <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pb-8">
+                <Hero title="수피 데모">
                     백엔드 개발자로 전환을 준비하는 가상 인물 &ldquo;김하늘&rdquo;의 AI 비서 수피를 직접 써 볼 수 있어요. 음성 통화와 채팅으로 기억, 목표, 루틴을 함께 관리해요.
-                </p>
-                <button
-                    onClick={enterDemo}
-                    disabled={busy || retryLeft > 0}
-                    className="h-14 rounded-full bg-[#5b3ff0] text-base font-bold text-white disabled:opacity-40"
-                >
-                    {retryLeft > 0 ? `${formatWait(retryLeft)} 뒤에 다시 시도해 주세요` : busy ? "들어가는 중…" : "데모로 체험하기"}
-                </button>
-                {error && <p className="text-sm text-red-600">{error}</p>}
+                </Hero>
+                <div className="mt-auto flex flex-col gap-3 pt-8">
+                    {error && <p role="alert" className="rounded-xl bg-danger-bg px-3 py-2.5 text-[13px] text-danger-fg">{error}</p>}
+                    <button onClick={enterDemo} disabled={busy || retryLeft > 0} className={submitClass}>
+                        {retryLeft > 0 ? `${formatWait(retryLeft)} 뒤에 다시 시도해 주세요` : busy ? "들어가는 중…" : "데모로 체험하기"}
+                    </button>
+                </div>
             </main>
         );
     }
 
+    const alert = retryLeft > 0 ? `시도 횟수를 초과했습니다. ${formatWait(retryLeft)} 후 다시 시도하세요.` : error;
+
     return (
-        <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center p-6">
-            <h1 className="mb-6 text-2xl font-bold">로그인</h1>
-            <form onSubmit={submit} className="space-y-4">
-                <label className="block text-sm">
-                    <span className="mb-1 block text-gray-600">비밀번호</span>
-                    <input
-                        type="password"
-                        autoComplete="current-password"
-                        required
-                        maxLength={200}
-                        autoFocus
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        aria-invalid={!!fields.password}
-                        className={inputClass}
-                    />
-                    {fields.password && <span className="mt-1 block text-red-600">{fields.password}</span>}
-                </label>
-                <label className="block text-sm">
-                    <span className="mb-1 block text-gray-600">인증 코드 (6자리)</span>
-                    <input
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        required
-                        pattern="\d{6}"
-                        maxLength={6}
-                        value={totp}
-                        onChange={(e) => setTotp(e.target.value)}
-                        aria-invalid={!!fields.totp}
-                        className={inputClass}
-                    />
-                    {fields.totp && <span className="mt-1 block text-red-600">{fields.totp}</span>}
-                </label>
-                <label className="block text-sm">
-                    <span className="mb-1 block text-gray-600">기기 이름 (선택)</span>
-                    <input
-                        type="text"
-                        autoComplete="off"
-                        maxLength={100}
-                        placeholder="예: 아이폰"
-                        value={deviceName}
-                        onChange={(e) => setDeviceName(e.target.value)}
-                        aria-invalid={!!fields.deviceName}
-                        className={inputClass}
-                    />
-                    {fields.deviceName && <span className="mt-1 block text-red-600">{fields.deviceName}</span>}
-                </label>
-                <div role="alert" className="text-sm text-red-600">
-                    {retryLeft > 0 ? `시도 횟수를 초과했습니다. ${formatWait(retryLeft)} 후 다시 시도하세요.` : error}
+        <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pb-8">
+            <Hero title="다시 만나서 반가워요">비밀번호와 인증 앱의 코드를 입력하세요</Hero>
+            <form onSubmit={submit} className="mt-8 flex flex-1 flex-col">
+                <div className="flex flex-col gap-4 rounded-3xl bg-surface p-5">
+                    <label className={labelClass}>
+                        비밀번호
+                        <input
+                            type="password"
+                            autoComplete="current-password"
+                            required
+                            maxLength={200}
+                            autoFocus
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            aria-invalid={!!fields.password}
+                            className={inputClass}
+                        />
+                        {fields.password && <span className={fieldError}>{fields.password}</span>}
+                    </label>
+                    <label className={labelClass}>
+                        인증 코드 6자리
+                        {/* 입력란은 하나(자동 채우기·붙여넣기 유지), 보이는 건 숫자별 6칸 */}
+                        <span className="group relative grid grid-cols-6 gap-2">
+                            {Array.from({ length: 6 }, (_, i) => (
+                                <span
+                                    key={i}
+                                    aria-hidden="true"
+                                    className={`flex h-13 items-center justify-center rounded-xl border bg-surface text-xl font-bold text-ink ${fields.totp ? "border-danger-fg" : i === Math.min(totp.length, 5) ? "border-line group-focus-within:border-2 group-focus-within:border-accent" : "border-line"}`}
+                                >
+                                    {totp[i]}
+                                </span>
+                            ))}
+                            <input
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            required
+                            pattern="\d{6}"
+                            maxLength={6}
+                            value={totp}
+                            onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                            aria-invalid={!!fields.totp}
+                            className="absolute inset-0 w-full bg-transparent text-transparent caret-transparent outline-none"
+                        />
+                        </span>
+                        {fields.totp && <span className={fieldError}>{fields.totp}</span>}
+                    </label>
+                    <label className={labelClass}>
+                        <span>
+                            기기 이름 <span className="font-normal text-ink-3">선택 · 로그인한 기기 목록에 보여요</span>
+                        </span>
+                        <input
+                            type="text"
+                            autoComplete="off"
+                            maxLength={100}
+                            placeholder="예: 아이폰"
+                            value={deviceName}
+                            onChange={(e) => setDeviceName(e.target.value)}
+                            aria-invalid={!!fields.deviceName}
+                            className={inputClass}
+                        />
+                        {fields.deviceName && <span className={fieldError}>{fields.deviceName}</span>}
+                    </label>
+                    <p role="alert" className="rounded-xl bg-danger-bg px-3 py-2.5 text-[13px] text-danger-fg empty:hidden">
+                        {alert}
+                    </p>
                 </div>
-                <button
-                    type="submit"
-                    disabled={busy || retryLeft > 0}
-                    className="w-full rounded-lg bg-violet-600 py-3 font-bold text-white disabled:opacity-40"
-                >
-                    {busy ? "확인 중…" : "로그인"}
-                </button>
+                <div className="mt-auto pt-6">
+                    <button type="submit" disabled={busy || retryLeft > 0} className={submitClass}>
+                        {busy ? "확인 중…" : "로그인"}
+                    </button>
+                </div>
             </form>
         </main>
     );

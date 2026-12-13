@@ -1,11 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ApiError, apiFetch, splitErrors, streamChat } from "@/lib/api";
-import { confirmDelete, proseClass, type Task, TASK_STATUS_LABEL, useForm } from "@/lib/ui";
+import { Badge, BackLink, confirmDelete, Icon, proseClass, type Task, TASK_STATUS_LABEL, TASK_STATUS_TONE, useForm } from "@/lib/ui";
 
 type Status = "COMPLETE" | "TRUNCATED" | "REFUSED" | "INTERRUPTED";
 type TaskRef = { taskId: string; instruction: string };
@@ -13,10 +14,18 @@ type Msg = { role: "user" | "assistant"; content: string; status?: Status; actio
 type Conv = { id: string; title: string | null; channel: "CHAT" | "VOICE"; updatedAt: string };
 
 const STATUS_NOTE: Partial<Record<Status, string>> = {
-    TRUNCATED: "⚠️ 답변이 길어 중간에 잘렸어요",
-    REFUSED: "⚠️ 답변이 거절됐어요",
-    INTERRUPTED: "⚠️ 답변이 중간에 끊겼어요",
+    TRUNCATED: "답변이 길어 중간에 잘렸어요",
+    REFUSED: "답변이 거절됐어요",
+    INTERRUPTED: "답변이 중간에 끊겼어요",
 };
+
+function Avatar() {
+    return (
+        <span className="relative size-8 shrink-0 overflow-hidden rounded-full soopi-circle" aria-hidden="true">
+            <Image src="/soopi.png" alt="" width={392} height={517} className="absolute -bottom-[6%] left-1/2 w-[76%] -translate-x-1/2" />
+        </span>
+    );
+}
 
 function TaskCard({ taskId, instruction }: TaskRef) {
     const [task, setTask] = useState<Task | null>(null);
@@ -43,21 +52,37 @@ function TaskCard({ taskId, instruction }: TaskRef) {
         };
     }, [taskId]);
 
+    const status = task?.status;
     return (
-        <div className="not-prose my-2 rounded-lg border border-gray-200 p-3 text-sm">
-            <div className="mb-1 text-xs text-gray-600">
-                📄 문서 작업 · {gone ? "작업이 삭제됐어요" : task ? TASK_STATUS_LABEL[task.status] : "확인 중…"}
+        <div className="not-prose flex flex-col gap-1.5 rounded-2xl border border-line-soft bg-surface px-3.5 py-3">
+            <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs text-ink-2">
+                    <Icon name="file" size={14} />
+                    문서 작업
+                </span>
+                {gone ? (
+                    <span className="text-xs text-ink-3">작업이 삭제됐어요</span>
+                ) : status ? (
+                    <Badge tone={TASK_STATUS_TONE[status]}>{TASK_STATUS_LABEL[status]}</Badge>
+                ) : (
+                    <span className="text-xs text-ink-3">확인 중…</span>
+                )}
             </div>
-            <p className="line-clamp-2">{instruction}</p>
-            {task?.status === "DONE" &&
-                (task.documentId ? (
-                    <Link href="/docs" className="mt-1 inline-block text-violet-700">
-                        문서함에서 보기 →
+            <p className="line-clamp-2 text-sm leading-normal">{instruction}</p>
+            {(status === "PENDING" || status === "RUNNING") && (
+                <div className="h-1 overflow-hidden rounded-full bg-divider" aria-hidden="true">
+                    <div className={`h-full rounded-full ${status === "RUNNING" ? "w-1/2 animate-pulse bg-warning-dot" : "w-1/6 bg-neutral-dot"}`} />
+                </div>
+            )}
+            {status === "DONE" &&
+                (task?.documentId ? (
+                    <Link href="/docs" className="flex items-center gap-1 self-start text-[13px] font-bold text-accent">
+                        문서함에서 보기 <Icon name="chevron-right" size={14} strokeWidth={2.4} />
                     </Link>
                 ) : (
-                    <p className="mt-1 text-gray-600">문서 삭제됨</p>
+                    <p className="text-xs text-ink-3">문서 삭제됨</p>
                 ))}
-            {task?.status === "FAILED" && task.error && <p className="mt-1 text-red-600">{task.error}</p>}
+            {status === "FAILED" && task?.error && <p className="text-[13px] text-danger-fg">{task.error}</p>}
         </div>
     );
 }
@@ -157,68 +182,82 @@ export default function ChatPage() {
         loadConvs();
     };
 
+    const current = convs.find((c) => c.id === convId);
+    const title = convId ? (current?.title ?? "(제목 없음)") : "새 대화";
+
     return (
         <main className="mx-auto flex h-dvh w-full max-w-2xl flex-col">
-            <header className="flex items-center gap-2 border-b border-gray-200 p-3">
-                <Link href="/" className="text-sm text-gray-600">
-                    ← 홈
-                </Link>
-                <select
-                    value={convId ?? ""}
-                    onChange={(e) => openConv(e.target.value)}
-                    disabled={busy}
-                    aria-label="대화 선택"
-                    className="min-w-0 flex-1 rounded border border-gray-300 bg-white p-2 text-sm"
-                >
-                    <option value="">새 대화</option>
-                    {convs.map((c) => (
-                        <option key={c.id} value={c.id}>
-                            {c.channel === "VOICE" ? "🎙️ " : ""}
-                            {c.title ?? "(제목 없음)"}
-                        </option>
-                    ))}
-                </select>
+            <header className="flex items-center gap-2 border-b border-line-soft bg-surface p-3">
+                <BackLink />
+                {/* 대화 고르기: 제목처럼 보이는 select */}
+                <label className="relative flex h-11 min-w-0 flex-1 items-center gap-1 text-base font-bold">
+                    <span className="truncate">{title}</span>
+                    <Icon name="chevron-down" size={16} className="text-ink-2" />
+                    <select
+                        value={convId ?? ""}
+                        onChange={(e) => openConv(e.target.value)}
+                        disabled={busy}
+                        aria-label="대화 선택"
+                        className="absolute inset-0 cursor-pointer opacity-0"
+                    >
+                        <option value="">새 대화</option>
+                        {convs.map((c) => (
+                            <option key={c.id} value={c.id}>
+                                {c.channel === "VOICE" ? "[통화] " : ""}
+                                {c.title ?? "(제목 없음)"}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <button onClick={newConv} disabled={busy} aria-label="새 대화" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-subtle text-accent disabled:opacity-40">
+                    <Icon name="plus" />
+                </button>
                 {convId && (
-                    <button onClick={deleteConv} disabled={busy} className="rounded-lg bg-red-100 px-3 py-2 text-sm font-medium text-red-800 disabled:opacity-40">
-                        삭제
+                    <button onClick={deleteConv} disabled={busy} aria-label="대화 삭제" className="flex size-11 shrink-0 items-center justify-center rounded-full text-danger-fg disabled:opacity-40">
+                        <Icon name="close" size={18} />
                     </button>
                 )}
-                <button onClick={newConv} disabled={busy} className="rounded-lg bg-violet-100 px-3 py-2 text-sm font-medium text-violet-900 disabled:opacity-40">
-                    + 새 대화
-                </button>
             </header>
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-4">
+            <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto p-4">
+                {msgs.length === 0 && (
+                    <div className="m-auto flex flex-col items-center gap-2 text-center text-sm text-ink-2">
+                        <Avatar />
+                        수피에게 무엇이든 물어보세요
+                    </div>
+                )}
                 {msgs.map((m, i) =>
                     m.role === "user" ? (
-                        <div key={i} className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-violet-600 px-4 py-2 text-white">
+                        <div key={i} className="max-w-[78%] self-end rounded-[18px_18px_4px_18px] bg-brand px-3.5 py-2.5 text-[15px] leading-normal whitespace-pre-wrap text-on-brand">
                             {m.content}
                         </div>
                     ) : (
-                        <div key={i}>
-                            <div className={proseClass}>
-                                <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content || "…"}</ReactMarkdown>
+                        <div key={i} className="flex items-start gap-2">
+                            <Avatar />
+                            <div className="flex min-w-0 flex-1 flex-col gap-2">
+                                {m.actions?.map((a, j) => (
+                                    <span key={j} className="flex min-h-7 items-center gap-1.5 self-start rounded-2xl bg-brand-subtle px-2.5 py-1 text-xs font-medium text-on-subtle">
+                                        <Icon name="check" size={14} />
+                                        {a}
+                                    </span>
+                                ))}
+                                <div className={`${proseClass} rounded-[4px_18px_18px_18px] bg-surface px-3.5 py-3 text-[15px] leading-relaxed`}>
+                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content || "…"}</ReactMarkdown>
+                                </div>
+                                {m.tasks?.map((t) => <TaskCard key={t.taskId} {...t} />)}
+                                {m.status && STATUS_NOTE[m.status] && <p className="text-xs text-warning-fg">{STATUS_NOTE[m.status]}</p>}
                             </div>
-                            {m.tasks?.map((t) => <TaskCard key={t.taskId} {...t} />)}
-                            {m.actions && m.actions.length > 0 && (
-                                <ul className="mt-2 space-y-0.5 text-xs text-gray-600">
-                                    {m.actions.map((a, j) => (
-                                        <li key={j}>🛠️ {a}</li>
-                                    ))}
-                                </ul>
-                            )}
-                            {m.status && STATUS_NOTE[m.status] && <p className="mt-1 text-xs text-amber-700">{STATUS_NOTE[m.status]}</p>}
                         </div>
                     ),
                 )}
-                <p role="alert" className="text-sm text-red-600 empty:hidden">
+                <p role="alert" className="text-sm text-danger-fg empty:hidden">
                     {error || form.error}
                 </p>
                 <div ref={bottom} />
             </div>
 
-            <div className="border-t border-gray-200 p-3">
-                <div className="flex gap-2">
+            <div className="border-t border-line-soft bg-surface px-3 pt-2.5 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
+                <div className="flex items-end gap-2">
                     <textarea
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
@@ -233,18 +272,14 @@ export default function ChatPage() {
                         maxLength={20000}
                         aria-label="메시지"
                         aria-invalid={!!form.fields.message}
-                        placeholder="메시지 입력 (Shift+Enter 줄바꿈)"
-                        className="flex-1 resize-none rounded-xl border border-gray-300 bg-white p-3 text-sm outline-none read-only:opacity-60"
+                        placeholder="수피에게 메시지 보내기"
+                        className="max-h-40 min-h-11 flex-1 resize-none rounded-[22px] border border-line bg-page px-4 py-[11px] text-[15px] outline-none [field-sizing:content] read-only:opacity-60 focus:border-accent"
                     />
-                    <button
-                        onClick={send}
-                        disabled={busy}
-                        className="rounded-xl bg-violet-600 px-4 font-bold text-white disabled:opacity-40"
-                    >
-                        {busy ? "…" : "전송"}
+                    <button onClick={send} disabled={busy} aria-label="보내기" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand disabled:opacity-40">
+                        <Icon name="arrow-up" />
                     </button>
                 </div>
-                {form.fields.message && <p className="mt-1 text-sm text-red-600">{form.fields.message}</p>}
+                {form.fields.message && <p className="mt-1 text-sm text-danger-fg">{form.fields.message}</p>}
             </div>
         </main>
     );

@@ -1,18 +1,131 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-/* 밝은 톤으로 고정한다. 화면들이 흰 카드·보라 강조를 전제로 만들어져 있다 */
+/* 아쿠아 스플래시(#85CED1) 테마. 색 이름은 Figma 「아쿠아 스플래시 시안」과 같다.
+   data-theme은 layout.tsx의 인라인 스크립트가 첫 화면 전에 정한다(저장한 값, 없으면 기기 설정) */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #1f1b2e;
   color-scheme: light;
+  --page: #f5f4f0;
+  --surface: #ffffff;
+  --ink: #12292b;
+  --ink-2: #4b5f61;
+  --ink-3: #5f7375;
+  --body: #34494b;
+  --line: #768b8d; /* 입력란·칩 테두리. 배경 대비 3:1 이상 */
+  --line-soft: #dde3e1;
+  --divider: #eceeec;
+  --muted-bg: #eceeec;
+  --brand: #85ced1;
+  --on-brand: #0b2e30;
+  --accent: #1f7a80; /* 글자 링크·진행 막대·스위치. 흰 배경 대비 4.5:1 이상 */
+  --brand-subtle: #e6f6f6;
+  --on-subtle: #0e4f54;
+  --brand-track: #dde3e1;
+  --switch-off: #768b8d;
+  --success-bg: #e6f2ea;
+  --success-fg: #2f7a4f;
+  --success-dot: #2f7a4f;
+  --warning-bg: #fbf0dc;
+  --warning-fg: #8a5300;
+  --warning-dot: #c98316;
+  --danger-bg: #fbebe8;
+  --danger-fg: #b23a2a;
+  --danger-dot: #b23a2a;
+  --neutral-bg: #eceeec;
+  --neutral-dot: #768b8d;
+  --info-bg: #e4eef8;
+  --info-fg: #1d4f86;
+  --info-dot: #2f6fb5;
+  --overlay: rgb(18 41 43 / 0.4);
+  --glow: rgb(31 122 128 / 0.25);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0f1a1b;
+  --surface: #1a2829;
+  --ink: #e4eeee;
+  --ink-2: #a8babb;
+  --ink-3: #8fa3a4;
+  --body: #c3d1d2;
+  --line: #647a7c;
+  --line-soft: #2a3d3e;
+  --divider: #243536;
+  --muted-bg: #223233;
+  --accent: #7fd0d3;
+  --brand-subtle: #173a3c;
+  --on-subtle: #a9e0e2;
+  --brand-track: #2a3d3e;
+  --switch-off: #647a7c;
+  --success-bg: #173226;
+  --success-fg: #7ecb98;
+  --success-dot: #7ecb98;
+  --warning-bg: #3a2e14;
+  --warning-fg: #f0c070;
+  --warning-dot: #e0a84a;
+  --danger-bg: #3a1f1b;
+  --danger-fg: #f08f7f;
+  --danger-dot: #d9604d;
+  --neutral-bg: #223233;
+  --neutral-dot: #8fa3a4;
+  --info-bg: #172a3d;
+  --info-fg: #8db8e8;
+  --info-dot: #6fa3dd;
+  --overlay: rgb(0 0 0 / 0.6);
+  --glow: rgb(0 0 0 / 0.4);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-background: var(--page);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-plex-kr), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-body: var(--body);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-divider: var(--divider);
+  --color-muted-bg: var(--muted-bg);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
+  --color-brand-subtle: var(--brand-subtle);
+  --color-on-subtle: var(--on-subtle);
+  --color-brand-track: var(--brand-track);
+  --color-switch-off: var(--switch-off);
+  --color-success-bg: var(--success-bg);
+  --color-success-fg: var(--success-fg);
+  --color-success-dot: var(--success-dot);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-fg: var(--warning-fg);
+  --color-warning-dot: var(--warning-dot);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-dot: var(--danger-dot);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-neutral-dot: var(--neutral-dot);
+  --color-info-bg: var(--info-bg);
+  --color-info-fg: var(--info-fg);
+  --color-info-dot: var(--info-dot);
+}
+
+/* 활동 분류 색. 두 테마에서 같고, 막대 위 글자색과 짝이다 */
+@theme {
+  --color-cat-study: #0e4f54;
+  --color-cat-exercise: #3fa9ae;
+  --color-cat-work: #a9dddf;
+  --color-cat-other: #c9d2d0;
+}
+
+/* 수피 캐릭터 뒤의 원(홈·로그인). 통화 화면 원과 같은 색 */
+.soopi-circle {
+  background: radial-gradient(circle at 50% 38%, #f2fafa 0%, #a9dddf 55%, #3fa9ae 100%);
 }
 
 /* 확대를 막는다(두 번 탭·두 손가락). iOS Safari는 viewport의 user-scalable을 무시해 여기서도 막는다 */
@@ -21,9 +134,26 @@ html {
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  word-break: keep-all; /* 한국어를 낱말 중간에서 줄바꿈하지 않는다 */
+  overflow-wrap: break-word; /* 긴 영문·주소는 넘칠 때만 끊는다 */
+  font-family: var(--font-sans);
+}
+
+/* 아래에서 올라오는 시트(<dialog>) */
+dialog.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 28rem;
+  max-height: 90dvh;
+  border-radius: 28px 28px 0 0;
+  padding: 0;
+  background: var(--surface);
+  color: inherit;
+}
+dialog.sheet::backdrop {
+  background: var(--overlay);
 }
 
 /* ---------- 통화 화면의 원. --level(0~1)은 소리 크기로, 통화 화면이 매 프레임 넣는다 ---------- */
@@ -46,7 +176,7 @@ body {
   position: absolute;
   inset: 0;
   border-radius: 9999px;
-  background: rgb(109 74 255 / 0.18);
+  background: rgb(133 206 209 / 0.3);
   opacity: 0;
 }
 .orb-shape {
@@ -61,7 +191,7 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  background: linear-gradient(180deg, #5b3ff0 0%, #8f79f6 30%, #cfc6f8 58%, #efecfb 80%, #ffffff 100%);
+  background: linear-gradient(180deg, #1f7a80 0%, #3fa9ae 30%, #85ced1 58%, #cdeced 80%, #f2fafa 100%);
   background-size: 100% 160%;
   animation: orb-drift 5s ease-in-out infinite alternate;
 }
