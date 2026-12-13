@@ -40,6 +40,18 @@
   --info-dot: #2f6fb5;
   --overlay: rgb(18 41 43 / 0.4);
   --glow: rgb(31 122 128 / 0.25);
+  /* 입체 버튼과 물결 카드 */
+  --btn-hi: #b9e8ea;
+  --btn-lo: #72c4c8;
+  --btn-edge: #3e9da2;
+  --btn-shadow: rgb(31 122 128 / 0.28);
+  --btn-gloss: rgb(255 255 255 / 0.75);
+  --edge-soft: #c3cdcb;
+  --shadow-soft: rgb(18 41 43 / 0.1);
+  --pool-0: #eef8f8;
+  --pool-1: #c4e8e9;
+  --wave-back: rgb(133 206 209 / 0.55);
+  --wave-front: rgb(63 169 174 / 0.45);
 }
 
 [data-theme="dark"] {
@@ -75,6 +87,17 @@
   --info-dot: #6fa3dd;
   --overlay: rgb(0 0 0 / 0.6);
   --glow: rgb(0 0 0 / 0.4);
+  --btn-hi: #a9e1e3;
+  --btn-lo: #6dbfc3;
+  --btn-edge: #2b7479;
+  --btn-shadow: rgb(0 0 0 / 0.5);
+  --btn-gloss: rgb(255 255 255 / 0.45);
+  --edge-soft: #0a1314;
+  --shadow-soft: rgb(0 0 0 / 0.35);
+  --pool-0: #162b2d;
+  --pool-1: #1e4447;
+  --wave-back: rgb(63 169 174 / 0.4);
+  --wave-front: rgb(133 206 209 / 0.3);
 }
 
 @theme inline {
@@ -123,9 +146,28 @@
   --color-cat-other: #c9d2d0;
 }
 
-/* 수피 캐릭터 뒤의 원(홈·로그인). 통화 화면 원과 같은 색 */
-.soopi-circle {
-  background: radial-gradient(circle at 50% 38%, #f2fafa 0%, #a9dddf 55%, #3fa9ae 100%);
+/* 입체 버튼. 주요 버튼은 물방울 광택과 아래 옆면, 보조 버튼은 얇은 옆면만. 누르면 옆면만큼 내려가고, 누를 수 없으면 평평하다 */
+.btn-3d {
+  background-image: linear-gradient(180deg, var(--btn-hi) 0%, var(--color-brand) 55%, var(--btn-lo) 100%);
+  box-shadow: inset 0 1.5px 0 var(--btn-gloss), inset 0 -2px 0 rgb(0 0 0 / 0.06), 0 4px 0 var(--btn-edge), 0 8px 14px var(--btn-shadow);
+  transition: translate 80ms ease-out, box-shadow 80ms ease-out;
+}
+.btn-soft {
+  box-shadow: inset 0 1px 0 var(--btn-gloss), 0 3px 0 var(--edge-soft), 0 6px 10px var(--shadow-soft);
+  transition: translate 80ms ease-out, box-shadow 80ms ease-out;
+}
+.btn-3d:active:not(:disabled) {
+  translate: 0 3px;
+  box-shadow: inset 0 1.5px 0 var(--btn-gloss), 0 1px 0 var(--btn-edge), 0 3px 6px var(--btn-shadow);
+}
+.btn-soft:active:not(:disabled) {
+  translate: 0 2px;
+  box-shadow: inset 0 1px 0 var(--btn-gloss), 0 1px 0 var(--edge-soft), 0 2px 4px var(--shadow-soft);
+}
+.btn-3d:disabled,
+.btn-soft:disabled {
+  background-image: none;
+  box-shadow: none;
 }
 
 /* 확대를 막는다(두 번 탭·두 손가락). iOS Safari는 viewport의 user-scalable을 무시해 여기서도 막는다 */
@@ -243,6 +285,22 @@ dialog.sheet::backdrop {
   transform-origin: 50% 100%;
   animation: char-breathe 3.2s ease-in-out infinite alternate;
   transition: scale 120ms ease-out;
+}
+/* 볼록한 물방울처럼 보이게 하는 빛과 그늘 (돌지 않도록 캐릭터 층에 둔다) */
+.orb-char {
+  box-shadow: inset 0 8px 16px rgb(255 255 255 / 0.45), inset 0 -10px 18px rgb(31 122 128 / 0.25);
+}
+/* 듣는 중·답하는 중에는 마이크를 든 자세로 바꾼다 */
+.orb[data-phase="listening"] .orb-char::after,
+.orb[data-phase="replying"] .orb-char::after {
+  width: 92%;
+  bottom: -2%;
+  aspect-ratio: 407 / 333;
+  background-image: url(/pose-reply.png);
+}
+.orb[data-phase="replying"] .orb-char::after {
+  aspect-ratio: 400 / 335;
+  background-image: url(/pose-talk.png);
 }
 /* 듣는 중: 귀 기울이듯 갸웃거리고, 목소리에 맞춰 통통 커진다 */
 .orb[data-phase="listening"] .orb-char::after {

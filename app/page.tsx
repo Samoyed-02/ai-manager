@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { apiFetch } from "@/lib/api";
 import { DEMO } from "@/lib/demo";
-import { dday, formatMinutes, Icon, ProgressBar, ThemeToggle } from "@/lib/ui";
+import { dday, formatMinutes, Icon, ProgressBar, ThemeToggle, Waves } from "@/lib/ui";
 
 // 목표·루틴은 위의 두 카드로 올렸다. 알림은 위쪽 종 버튼, 기억·기기는 맨 아래 작은 링크로 간다
 const FOOT = [
@@ -112,15 +112,14 @@ export default function Home() {
                     </div>
                 </header>
 
-                <section className="mt-2 flex items-center justify-between gap-4">
-                    <div className="flex min-w-0 flex-col gap-1">
+                {/* 물결 카드: 수피가 물에 서서 "맡겨 주세요" 하고 엄지를 든다 */}
+                <section className="relative mt-2 h-[120px] overflow-hidden rounded-[20px] bg-gradient-to-b from-(--pool-0) to-(--pool-1)">
+                    <div className="relative z-[3] flex flex-col gap-1 pt-4 pr-28 pl-[18px]">
                         <p className="min-h-5 text-[13px] text-ink-2">{date}</p>
                         <h1 className="text-[22px] leading-[1.3] font-bold tracking-tight">무엇을 도와드릴까요?</h1>
                     </div>
-                    {/* 통화 화면의 원과 같은 색 */}
-                    <div className="soopi-circle relative size-20 shrink-0 overflow-hidden rounded-full">
-                        <Image src="/soopi.png" alt="수피" width={392} height={517} priority className="absolute -bottom-[4%] left-1/2 w-[68%] -translate-x-1/2" />
-                    </div>
+                    <Image src="/pose-ok.png" alt="수피" width={399} height={337} priority className="absolute -right-0.5 -bottom-1 z-[1] w-[124px]" />
+                    <Waves />
                 </section>
 
                 {signedIn && (
@@ -227,11 +226,11 @@ export default function Home() {
 
             {/* 한 손으로 누르기 쉽게 화면 아래에 둔다. 자주 쓰는 대화를 엄지 쪽(오른쪽)에 */}
             <div className="fixed inset-x-0 bottom-0 z-10 mx-auto flex w-full max-w-md gap-3 bg-gradient-to-t from-page from-70% to-transparent px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-                <Link href="/chat" className="flex h-14 flex-1 items-center justify-center gap-2 rounded-full border border-line bg-surface text-[15px] font-bold text-ink">
+                <Link href="/chat" className="btn-soft flex h-14 flex-1 items-center justify-center gap-2 rounded-full border border-line bg-surface text-[15px] font-bold text-ink">
                     <Icon name="message" size={18} />
                     채팅
                 </Link>
-                <Link href="/voice" className="flex h-14 flex-[2] items-center justify-center gap-2 rounded-full bg-brand text-base font-bold text-on-brand shadow-[0_8px_20px_var(--glow)]">
+                <Link href="/voice" className="btn-3d flex h-14 flex-[2] items-center justify-center gap-2 rounded-full bg-brand text-base font-bold text-on-brand">
                     <Icon name="mic" size={20} />
                     대화
                 </Link>

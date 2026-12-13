@@ -5,19 +5,25 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { ApiError, login, loginDemo } from "@/lib/api";
 import { DEMO } from "@/lib/demo";
+import { Waves } from "@/lib/ui";
 
 const inputClass = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none placeholder:text-ink-3 focus:border-accent aria-invalid:border-danger-fg";
 const labelClass = "flex flex-col gap-1.5 text-[13px] font-medium text-body";
 const fieldError = "font-normal text-danger-fg";
-const submitClass = "h-14 w-full rounded-full bg-brand text-base font-bold text-on-brand disabled:opacity-40";
+const submitClass = "btn-3d h-14 w-full rounded-full bg-brand text-base font-bold text-on-brand disabled:opacity-40";
 
 function Hero({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <div className="flex flex-col items-center pt-[clamp(2rem,9vh,4.5rem)] text-center">
-            <div className="relative size-24 overflow-hidden rounded-full soopi-circle shadow-[0_0_0_8px_var(--color-brand-track)]">
-                <Image src="/soopi.png" alt="" width={392} height={517} priority className="absolute -bottom-[4%] left-1/2 w-[68%] -translate-x-1/2" />
+        <div className="flex flex-col items-center text-center">
+            {/* 화면 폭 전체의 물결 띠. 수피가 물 위에 서서 손을 흔든다 */}
+            <div className="relative -mx-6 h-[clamp(10rem,24vh,13rem)] self-stretch overflow-hidden bg-gradient-to-b from-page to-(--pool-1)">
+                <Image src="/soopi.png" alt="" width={392} height={517} priority className="absolute bottom-1.5 left-1/2 z-[1] w-28 -translate-x-1/2" />
+                <Waves height={40} />
+                <svg viewBox="0 0 390 24" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-x-0 -bottom-px z-[3] h-[18px] w-full">
+                    <path d="M0 12 C65 0 130 0 195 12 S325 24 390 12 V24 H0Z" fill="var(--page)" />
+                </svg>
             </div>
-            <h1 className="mt-7 text-2xl font-extrabold tracking-tight">{title}</h1>
+            <h1 className="mt-3 text-2xl font-extrabold tracking-tight">{title}</h1>
             <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{children}</p>
         </div>
     );

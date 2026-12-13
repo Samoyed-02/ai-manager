@@ -8,8 +8,8 @@ import { ApiError, apiFetch, splitErrors } from "@/lib/api";
 export const inputClass =
     "w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-[15px] outline-none placeholder:text-ink-3 focus:border-accent aria-invalid:border-danger-fg";
 export const primaryButton =
-    "inline-flex h-13 items-center justify-center gap-2 rounded-full bg-brand px-5 text-[15px] font-bold text-on-brand disabled:opacity-40";
-const smallButton = "inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold disabled:opacity-40";
+    "btn-3d inline-flex h-13 items-center justify-center gap-2 rounded-full bg-brand px-5 text-[15px] font-bold text-on-brand disabled:opacity-40";
+const smallButton = "btn-soft inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold disabled:opacity-40";
 export const subtleButton = `${smallButton} bg-brand-subtle text-on-subtle`;
 export const neutralButton = `${smallButton} bg-muted-bg text-body`;
 export const dangerButton = `${smallButton} bg-danger-bg text-danger-fg`;
@@ -314,11 +314,25 @@ export function Fab({ onClick, children }: { onClick: () => void; children: Reac
     return (
         <button
             onClick={onClick}
-            className="fixed right-[max(1.25rem,calc(50vw-17rem))] bottom-[max(2rem,env(safe-area-inset-bottom))] z-10 flex h-14 items-center gap-2 rounded-full bg-brand pr-6 pl-5 text-[15px] font-bold text-on-brand shadow-[0_8px_20px_var(--glow)]"
+            className="fixed right-[max(1.25rem,calc(50vw-17rem))] bottom-[max(2rem,env(safe-area-inset-bottom))] btn-3d z-10 flex h-14 items-center gap-2 rounded-full bg-brand pr-6 pl-5 text-[15px] font-bold text-on-brand"
         >
             <Icon name="plus" />
             {children}
         </button>
+    );
+}
+
+/** 물결 두 겹. 부모는 relative + overflow-hidden. 앞 물결이 캐릭터 발을 덮어 물에 서 있는 것처럼 보인다 */
+export function Waves({ height = 30 }: { height?: number }) {
+    return (
+        <>
+            <svg viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-x-0 bottom-0 w-full" style={{ height }}>
+                <path d="M0 16 C48 4 97 4 146 16 S243 30 292 16 S360 6 390 12 V40 H0Z" fill="var(--wave-back)" />
+            </svg>
+            <svg viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-x-0 bottom-0 z-[2] w-full" style={{ height: height - 10 }}>
+                <path d="M0 22 C60 10 120 32 195 20 S320 8 390 22 V40 H0Z" fill="var(--wave-front)" />
+            </svg>
+        </>
     );
 }
 
@@ -397,10 +411,10 @@ export function SheetActions({ onCancel, busy, submitLabel, extra }: { onCancel:
     return (
         <div className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-2.5">
-                <button type="button" onClick={onCancel} className="h-13 rounded-full bg-muted-bg text-[15px] font-bold text-body">
+                <button type="button" onClick={onCancel} className="btn-soft h-13 rounded-full bg-muted-bg text-[15px] font-bold text-body">
                     취소
                 </button>
-                <button type="submit" disabled={busy} className="h-13 rounded-full bg-brand text-[15px] font-bold text-on-brand disabled:opacity-40">
+                <button type="submit" disabled={busy} className="btn-3d h-13 rounded-full bg-brand text-[15px] font-bold text-on-brand disabled:opacity-40">
                     {submitLabel}
                 </button>
             </div>
